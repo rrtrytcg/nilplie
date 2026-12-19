@@ -251,34 +251,47 @@ def find_paper4_conjecture51_witness(
     return {"eligible": True, "separated": False, "mode": mode_label, "quad": []}
 
 
+def _has_square_factor(d: int) -> bool:
+    """Return True iff integer `d > 1` is divisible by p^2 for some prime p (exact integer check)."""
+    x = abs(int(d))
+    if x < 4:
+        return False
+    f = 2
+    while f * f <= x:
+        if x % f == 0:
+            x //= f
+            if x % f == 0:
+                return True
+        f += 1 if f == 2 else 2
+    return False
+
+
 def run_graph_census_up_to_6(output_dir: Path) -> dict[str, Any]:
-    """Full exact census across all 208 non-isomorphic simple graphs on 1 <= |V| <= 6."""
+    """Full exact census across all 208 non-isomorphic simple graphs on 1 <= |V| <= 6.
+
+    Uses the Markowitz +/-1 SNF pre-reducer (`snf_invariants_sparse`) for unconditional
+    exact integral Z-SNF of `H^2_CE_{-2}` on all 208 graphs (catching any p^2 or p >= 5 torsion).
+    """
     t0 = time.perf_counter_ns()
     rows: list[dict[str, Any]] = []
+    distinct_nontriv: set[int] = set()
     for n in range(1, 7):
         for g6, edges in stream_geng(n):
             model = from_graph(n, edges, name=g6)
             p1_0 = paper1_closed_forms(model, char=0)
             p1_2 = paper1_closed_forms(model, char=2)
             p23 = paper2_3_closed_forms(model)
-            h2_f2 = int(ce_h2_adjoint_graded(model, weight=-2, p=2)["dim"])
-            h2_f3 = int(ce_h2_adjoint_graded(model, weight=-2, p=3)["dim"])
-            h2_f5 = int(ce_h2_adjoint_graded(model, weight=-2, p=5)["dim"])
-            h2_f7 = int(ce_h2_adjoint_graded(model, weight=-2, p=7)["dim"])
-            h2_gen = int(ce_h2_adjoint_graded(model, weight=-2, p=10007)["dim"])
-            if model.m <= 6:
-                h2_z = ce_h2_adjoint_graded(model, weight=-2, p=None, with_snf=True)
-                h2_q = int(h2_z["dim"])
-                tprimes = list(h2_z["torsion_primes"])
-                snf_exact = True
-            else:
-                h2_q = h2_gen
-                tprimes = [
-                    p
-                    for p, dim_p in ((2, h2_f2), (3, h2_f3), (5, h2_f5), (7, h2_f7))
-                    if dim_p != h2_gen
-                ]
-                snf_exact = False
+            h2_z = ce_h2_adjoint_graded(model, weight=-2, p=None, with_snf=True)
+            h2_q = int(h2_z["dim"])
+            snf_all = list(h2_z["snf_d2"])
+            nontriv = [d for d in snf_all if d > 1]
+            distinct_nontriv.update(nontriv)
+            tprimes = list(h2_z["torsion_primes"])
+            has_p2 = any(_has_square_factor(d) for d in nontriv)
+            h2_f2 = h2_q + sum(1 for d in nontriv if d % 2 == 0)
+            h2_f3 = h2_q + sum(1 for d in nontriv if d % 3 == 0)
+            h2_f5 = h2_q + sum(1 for d in nontriv if d % 5 == 0)
+            h2_f7 = h2_q + sum(1 for d in nontriv if d % 7 == 0)
             snfs = graph_flattening_snfs(model)
             ni = len(model.non_isolated_vertices)
             snf_triv = snfs == {1: [1] * ni, 2: [1] * ni, 3: [1] * model.m}
@@ -309,8 +322,10 @@ def run_graph_census_up_to_6(output_dir: Path) -> dict[str, Any]:
                     "dim_H2_CE_w_neg2_F3": h2_f3,
                     "dim_H2_CE_w_neg2_F5": h2_f5,
                     "dim_H2_CE_w_neg2_F7": h2_f7,
+                    "H2_CE_w_neg2_nontriv_snf": nontriv,
                     "H2_CE_w_neg2_torsion_primes": tprimes,
-                    "H2_CE_w_neg2_snf_exact": snf_exact,
+                    "H2_CE_w_neg2_has_p2_torsion": has_p2,
+                    "H2_CE_w_neg2_snf_exact": True,
                     "flattening_snf_trivial": snf_triv,
                 }
             )
@@ -318,6 +333,9 @@ def run_graph_census_up_to_6(output_dir: Path) -> dict[str, Any]:
     paths = write_census_dataset(rows, output_dir, "graphs_n1_to_6")
     return {
         "count": len(rows),
+        "all_exact_z_snf": all(r["H2_CE_w_neg2_snf_exact"] for r in rows),
+        "distinct_nontriv_factors": sorted(distinct_nontriv),
+        "p2_torsion_graphs": sum(1 for r in rows if r["H2_CE_w_neg2_has_p2_torsion"]),
         "char2_h2_anomalies": sum(1 for r in rows if r["dim_H2_CE_w_neg2_F2"] != r["dim_H2_CE_w_neg2_Q"]),
         "char3_h2_anomalies": sum(1 for r in rows if r["dim_H2_CE_w_neg2_F3"] != r["dim_H2_CE_w_neg2_Q"]),
         "char5_or_7_h2_anomalies": sum(
@@ -342,10 +360,12 @@ def run_graph_census_n7(
     geng_bin: str | Path | None = None,
 ) -> dict[str, Any]:
     """Full exact census across all 1,044 non-isomorphic simple graphs on |V| = 7, including
-    modular H^2_CE_{-2} over F_2/F_3/F_5, universal flattening SNF check, and Paper 4 Conjecture 5.1.
+    unconditional exact integral Z-SNF of `H^2_CE_{-2}` (via Markowitz +/-1 pre-reducer),
+    universal flattening SNF check, and Paper 4 Conjecture 5.1.
     """
     t0 = time.perf_counter_ns()
     rows: list[dict[str, Any]] = []
+    distinct_nontriv: set[int] = set()
     nt_eligible = 0
     nt_separated = 0
     for g6, edges in stream_geng(7, geng_bin=geng_bin):
@@ -353,9 +373,16 @@ def run_graph_census_n7(
         p1_0 = paper1_closed_forms(model, char=0)
         p1_2 = paper1_closed_forms(model, char=2)
         p23 = paper2_3_closed_forms(model)
-        h2_f2 = int(ce_h2_adjoint_graded(model, weight=-2, p=2)["dim"])
-        h2_f3 = int(ce_h2_adjoint_graded(model, weight=-2, p=3)["dim"])
-        h2_f5 = int(ce_h2_adjoint_graded(model, weight=-2, p=5)["dim"])
+        h2_z = ce_h2_adjoint_graded(model, weight=-2, p=None, with_snf=True)
+        h2_q = int(h2_z["dim"])
+        snf_all = list(h2_z["snf_d2"])
+        nontriv = [d for d in snf_all if d > 1]
+        distinct_nontriv.update(nontriv)
+        tprimes = list(h2_z["torsion_primes"])
+        has_p2 = any(_has_square_factor(d) for d in nontriv)
+        h2_f2 = h2_q + sum(1 for d in nontriv if d % 2 == 0)
+        h2_f3 = h2_q + sum(1 for d in nontriv if d % 3 == 0)
+        h2_f5 = h2_q + sum(1 for d in nontriv if d % 5 == 0)
         snfs = graph_flattening_snfs(model)
         ni = len(model.non_isolated_vertices)
         snf_triv = snfs == {1: [1] * ni, 2: [1] * ni, 3: [1] * model.m}
@@ -396,11 +423,16 @@ def run_graph_census_n7(
                 "dim_HL2_trivial": p23["HL2_trivial_char_ne_2"],
                 "dim_H2_CE_w0": p23["H2_CE_w0"],
                 "dim_H2_CE_w_neg1": p23["H2_CE_w_neg1"],
+                "dim_H2_CE_w_neg2_Q": h2_q,
                 "dim_H2_CE_w_neg2_F2": h2_f2,
                 "dim_H2_CE_w_neg2_F3": h2_f3,
                 "dim_H2_CE_w_neg2_F5": h2_f5,
-                "char2_h2_jump": h2_f2 - h2_f5,
-                "char3_h2_jump": h2_f3 - h2_f5,
+                "char2_h2_jump": h2_f2 - h2_q,
+                "char3_h2_jump": h2_f3 - h2_q,
+                "H2_CE_w_neg2_nontriv_snf": nontriv,
+                "H2_CE_w_neg2_torsion_primes": tprimes,
+                "H2_CE_w_neg2_has_p2_torsion": has_p2,
+                "H2_CE_w_neg2_snf_exact": True,
                 "flattening_snf_trivial": snf_triv,
                 "paper4_conj51_separated": c51_sep,
                 "paper4_conj51_mode": c51_mode,
@@ -411,6 +443,12 @@ def run_graph_census_n7(
     paths = write_census_dataset(rows, output_dir, "graphs_n7")
     return {
         "count": len(rows),
+        "all_exact_z_snf": all(r["H2_CE_w_neg2_snf_exact"] for r in rows),
+        "distinct_nontriv_factors": sorted(distinct_nontriv),
+        "p2_torsion_graphs": sum(1 for r in rows if r["H2_CE_w_neg2_has_p2_torsion"]),
+        "stray_prime_ge5_graphs": sum(
+            1 for r in rows if any(p >= 5 for p in r["H2_CE_w_neg2_torsion_primes"])
+        ),
         "connected": sum(1 for r in rows if r["connected"]),
         "threshold": sum(1 for r in rows if r["threshold"]),
         "vicinal_antichains": sum(1 for r in rows if r["vicinal_antichain"]),
@@ -535,6 +573,8 @@ def find_k3_7flattening_blind_witness(
     hmodel: HypergraphLieModel,
     d: int = 2,
     p: int = 2,
+    max_slice_edges: int = 8,
+    max_twist_edges: int = 10,
 ) -> dict[str, Any]:
     """Search for twisted integral 3-forms L_H(d) of a 3-uniform hypergraph H and classify:
       - `seven_flattening_blind`: ALL four 1-vs-3 AND ALL three balanced 2-vs-2 SNFs match standard
@@ -543,7 +583,7 @@ def find_k3_7flattening_blind_witness(
         balanced 2-vs-2 cut exposes either nontrivial torsion or a different rank!
     """
     n, m = hmodel.n, hmodel.m
-    if m < 2 or n < 5 or m > 10:
+    if m < 2 or n < 5 or m > max_twist_edges:
         return {
             "seven_flattening_blind": False,
             "caught_by_2v2_only": False,
@@ -554,7 +594,12 @@ def find_k3_7flattening_blind_witness(
     axes = [hmodel.v_indices, hmodel.v_indices, hmodel.v_indices, hmodel.e_indices]
     std_1v3 = hypergraph_flattening_snfs(hmodel)
     std_2v2 = hypergraph_balanced_2v2_snfs(hmodel)
-    std_prof = tensor_mode4_slice_rank_profile_mod_p(hmodel.tensor, hmodel.v_indices, hmodel.e_indices, p)
+    check_slices = m <= max_slice_edges
+    std_prof = (
+        tensor_mode4_slice_rank_profile_mod_p(hmodel.tensor, hmodel.v_indices, hmodel.e_indices, p)
+        if check_slices
+        else {}
+    )
 
     # Assemble candidate twists: (family_label, vertices, builder_callable)
     candidates: list[tuple[str, tuple[int, ...], Any]] = []
@@ -618,16 +663,17 @@ def find_k3_7flattening_blind_witness(
                 }
             continue
         # All 7 matricizations match standard T_H identically! Check exact mod-p separation.
-        tw_prof = tensor_mode4_slice_rank_profile_mod_p(tw, hmodel.v_indices, hmodel.e_indices, p)
-        if tw_prof != std_prof:
-            return {
-                "seven_flattening_blind": True,
-                "caught_by_2v2_only": caught_2v2_info is not None,
-                "witness_family": fam,
-                "witness_vertices": list(verts),
-                "std_mod2_profile": std_prof,
-                "twist_mod2_profile": tw_prof,
-            }
+        if check_slices:
+            tw_prof = tensor_mode4_slice_rank_profile_mod_p(tw, hmodel.v_indices, hmodel.e_indices, p)
+            if tw_prof != std_prof:
+                return {
+                    "seven_flattening_blind": True,
+                    "caught_by_2v2_only": caught_2v2_info is not None,
+                    "witness_family": fam,
+                    "witness_vertices": list(verts),
+                    "std_mod2_profile": std_prof,
+                    "twist_mod2_profile": tw_prof,
+                }
 
     if caught_2v2_info is not None:
         return {
@@ -648,11 +694,12 @@ def find_k3_7flattening_blind_witness(
 def run_k3_hypergraph_census(
     output_dir: Path,
     *,
-    n6_max_edges: int = 5,
+    n6_max_edges: int | None = None,
+    twist_max_edges: int = 8,
     genbg_bin: str | Path | None = None,
 ) -> dict[str, Any]:
     """Exact 3-uniform simple hypergraph census on n = 3 (all 2), n = 4 (all 5), n = 5 (all 34),
-    and bounded n = 6 (m <= n6_max_edges) via genbg / exact igraph bipartite canonicalization.
+    and n = 6 (ALL 2,136 when `n6_max_edges=None`, matching OEIS A000665) via genbg / igraph.
 
     Checks all four 1-vs-3 flattening SNFs, all three balanced 2-vs-2 flattening SNFs,
     Der_0 link-vicinal preorder agreement over F_2/F_3, and 7-flattening-blind twists.
@@ -679,7 +726,9 @@ def run_k3_hypergraph_census(
             d0_f3 = der0_dim(hm, p=3)
             assert d0_f2 == pre_sz and d0_f3 == pre_sz
 
-            tw_res = find_k3_7flattening_blind_witness(hm, d=2, p=2)
+            tw_res = find_k3_7flattening_blind_witness(
+                hm, d=2, p=2, max_slice_edges=twist_max_edges, max_twist_edges=twist_max_edges
+            )
             rows.append(
                 {
                     "n": n,
@@ -704,6 +753,8 @@ def run_k3_hypergraph_census(
     assert counts_by_n[3] == OEIS_3UNIFORM_HYPERGRAPHS[3]
     assert counts_by_n[4] == OEIS_3UNIFORM_HYPERGRAPHS[4]
     assert counts_by_n[5] == OEIS_3UNIFORM_HYPERGRAPHS[5]
+    if n6_max_edges is None:
+        assert counts_by_n[6] == OEIS_3UNIFORM_HYPERGRAPHS[6]
 
     paths = write_census_dataset(rows, output_dir, "hypergraphs_k3_census")
     return {
@@ -725,7 +776,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run nilplie Phase 2 censuses & CAS interop exports.")
     default_out = Path(__file__).resolve().parents[3] / "outputs" / "phase2_census"
     parser.add_argument("--output-dir", type=Path, default=default_out)
-    parser.add_argument("--n6-k3-max-edges", type=int, default=5)
+    parser.add_argument("--n6-k3-max-edges", type=int, default=None)
+    parser.add_argument("--k3-twist-max-edges", type=int, default=7)
     parser.add_argument("--n8-h2-max-edges", type=int, default=6)
     parser.add_argument("--n8-conj51-max-edges", type=int, default=8)
     parser.add_argument("--skip-n7", action="store_true")
@@ -746,7 +798,9 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"[3/5] graphs_n8 done in {summary['graphs_n8']['elapsed_ms']} ms", flush=True)
     summary["hypergraphs_k3"] = run_k3_hypergraph_census(
-        args.output_dir, n6_max_edges=args.n6_k3_max_edges
+        args.output_dir,
+        n6_max_edges=args.n6_k3_max_edges,
+        twist_max_edges=args.k3_twist_max_edges,
     )
     print(f"[4/5] hypergraphs_k3 done in {summary['hypergraphs_k3']['elapsed_ms']} ms", flush=True)
     interop_files = export_key_counterexamples_bundle(args.output_dir / "cas_bundle")

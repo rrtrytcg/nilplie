@@ -45,51 +45,66 @@
     "cas_bundle/k3_Sunflower5_twist_d2.g": "730d2b4ee90b0f77884b2df94d0f692709f791346cd1d6d727562830d2c403a0",
     "cas_bundle/k3_Sunflower5_twist_d2.m": "f60309a7bd2aeecacf3469827e5cef2f348507c71c567142720eacd3699f2689",
     "cas_bundle/k3_Sunflower5_twist_d2.sage": "45528bc67ff076cf5b1bf45a7d59c35920aa785a0d11dc2cbde5e4b9fa404723",
-    "graphs_n1_to_6.csv": "676d208c93b79be3bfea2d365796f7617be4ccebd79c2559ce69a21e3456f182",
-    "graphs_n1_to_6.jsonl": "735bf5ac508c7e3bdc7b56409af1ceb15903cbe3c71a8f7abe1ccac722376a4a",
-    "graphs_n1_to_6.parquet": "de09f59d05ad11bb2161f20e81e8ffd60fdc091df79ec0c4bcc116a7f7322bb0",
-    "graphs_n7.csv": "afb8c52c82da612d5abfd5b3050cb9c17fb4a36568c676f35d05d85f53abf803",
-    "graphs_n7.jsonl": "7156b379e6e5b54284029c23f2857903837c502dad9add249c394f0572156c77",
-    "graphs_n7.parquet": "1927fe9ab267ddf9dcb7f51d3d0de2e1a0d4f78536543926a6b167635c5598cf",
+    "graphs_n1_to_6.csv": "40779ea6de85bec1cf3160406c97fd58c83d222e97520d0b55ee7cbba0b4b5f6",
+    "graphs_n1_to_6.jsonl": "544d9fe75ed1d7eb724a54990eb9dd5eae767774ddeb2f6299e017f1ada318cb",
+    "graphs_n1_to_6.parquet": "1e1a24e51567c24a6dd11e2ad20dedde2fbad3e447c333a42cbd692532fc5498",
+    "graphs_n7.csv": "7cfe02366d222ad21a694d48aeccfb3d1646816a4f41dffb23b745777372fbad",
+    "graphs_n7.jsonl": "2b6b9d33e2079ba33cd0ea7153bc196b2086c4d2dca031d1aa6372340e26c83b",
+    "graphs_n7.parquet": "ad5005072c93c042880ce8b66b1ab7cf2487352d01a6e05ed882572887ecd94a",
     "graphs_n8.csv": "99c1f8bbdaf455cb202aa1c2c31c9f982bbe63068d26f9a9ade561016e3c773d",
     "graphs_n8.jsonl": "26eb0757387835ba09a1256d3314354c61c4987266adc1dba3552edc23428251",
     "graphs_n8.parquet": "b7d145e0836d4580d461202bc518a5eb993ebaa22f550f1938138abe7b6a2203",
-    "hypergraphs_k3_census.csv": "469e2a57c8c5660b8005a94901098a8e9ae756d16cb36b4311209838d1fac2a0",
-    "hypergraphs_k3_census.jsonl": "673c1c59290c52b3c0b5058e2ebde3f261e62c5ea42abc79193cdb966aa5152a",
-    "hypergraphs_k3_census.parquet": "1ce8b427666d1c8ddd39302d567456447a07a7b970e32c09ef833e5cf2643c5d"
+    "hypergraphs_k3_census.csv": "6861373b9f018f4b64a101d2181658aa524a21728a5e6ba9c4bae6227a4e7886",
+    "hypergraphs_k3_census.jsonl": "119a5870c3c990270c71bf8170fba948e2af5bd691c38cc1e5391f417462e17f",
+    "hypergraphs_k3_census.parquet": "2c2d2f0abda4fe20ef0ccd8aca142c69f4ce146f8b795ec86dda4072ce5377fa"
   },
   "summary": {
     "cas_bundle_file_count": 42,
     "graphs_n1_to_6": {
+      "all_exact_z_snf": true,
       "all_flattening_snf_trivial": true,
       "char2_h2_anomalies": 79,
       "char3_h2_anomalies": 125,
       "char5_or_7_h2_anomalies": 0,
       "count": 208,
-      "elapsed_ms": 70749,
+      "distinct_nontriv_factors": [
+        2,
+        3,
+        6
+      ],
+      "elapsed_ms": 552,
       "files": {
-        "csv": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n1_to_6.csv",
-        "jsonl": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n1_to_6.jsonl",
-        "parquet": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n1_to_6.parquet"
+        "csv": "graphs_n1_to_6.csv",
+        "jsonl": "graphs_n1_to_6.jsonl",
+        "parquet": "graphs_n1_to_6.parquet"
       },
-      "other_torsion_graphs": 0
+      "other_torsion_graphs": 0,
+      "p2_torsion_graphs": 0
     },
     "graphs_n7": {
+      "all_exact_z_snf": true,
       "all_flattening_snf_trivial": true,
       "both_char2_and_char3_anomalies": 298,
       "char2_h2_anomalies": 455,
       "char3_h2_anomalies": 692,
       "connected": 853,
       "count": 1044,
-      "elapsed_ms": 49364,
+      "distinct_nontriv_factors": [
+        2,
+        3,
+        6
+      ],
+      "elapsed_ms": 6729,
       "files": {
-        "csv": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n7.csv",
-        "jsonl": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n7.jsonl",
-        "parquet": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n7.parquet"
+        "csv": "graphs_n7.csv",
+        "jsonl": "graphs_n7.jsonl",
+        "parquet": "graphs_n7.parquet"
       },
+      "p2_torsion_graphs": 0,
       "paper4_conj51_eligible": 856,
       "paper4_conj51_separated": 856,
       "rigid_w0": 2,
+      "stray_prime_ge5_graphs": 0,
       "threshold": 64,
       "vicinal_antichains": 8
     },
@@ -98,9 +113,9 @@
       "count": 12346,
       "elapsed_ms": 7668,
       "files": {
-        "csv": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n8.csv",
-        "jsonl": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n8.jsonl",
-        "parquet": "C:\\Games\\LIE math\\outputs\\phase2_census\\graphs_n8.parquet"
+        "csv": "graphs_n8.csv",
+        "jsonl": "graphs_n8.jsonl",
+        "parquet": "graphs_n8.parquet"
       },
       "modular_h2_char2_anomalies": 67,
       "modular_h2_char3_anomalies": 31,
@@ -115,21 +130,22 @@
       "all_1v3_snf_trivial": true,
       "all_2v2_snf_trivial": true,
       "all_der0_match_link_preorder": true,
-      "caught_by_2v2_only_count": 18,
+      "caught_by_2v2_only_count": 48,
       "counts_by_n": {
         "3": 2,
         "4": 5,
         "5": 34,
-        "6": 76
+        "6": 2136
       },
-      "elapsed_ms": 868,
+      "elapsed_ms": 33510,
       "files": {
-        "csv": "C:\\Games\\LIE math\\outputs\\phase2_census\\hypergraphs_k3_census.csv",
-        "jsonl": "C:\\Games\\LIE math\\outputs\\phase2_census\\hypergraphs_k3_census.jsonl",
-        "parquet": "C:\\Games\\LIE math\\outputs\\phase2_census\\hypergraphs_k3_census.parquet"
+        "csv": "hypergraphs_k3_census.csv",
+        "jsonl": "hypergraphs_k3_census.jsonl",
+        "parquet": "hypergraphs_k3_census.parquet"
       },
-      "seven_flattening_blind_count": 78,
-      "total_hypergraphs": 117
-    }
+      "seven_flattening_blind_count": 159,
+      "total_hypergraphs": 2177
+    },
+    "version": "0.3.0"
   }
 }

@@ -360,6 +360,91 @@ def bider_dims(tensor: IntegralStructureTensor, p: int | None = None) -> dict[st
     }
 
 
+def _bider_equations(
+    tensor: IntegralStructureTensor,
+    kind: str = "Bider",
+) -> tuple[int, list[dict[int, int]]]:
+    """Return `(nvars, rows)` for Bider, Bider_sym, Bider_skew, or Bider_alt."""
+    if tensor.arity != 2:
+        raise ValueError("Bider requires arity=2.")
+    d = tensor.dim
+    nvars = d * d * d
+    bt = tensor.bracket_table()
+
+    def v_idx(out: int, a: int, b: int) -> int:
+        return (out * d + a) * d + b
+
+    rows: list[dict[int, int]] = []
+    for k in range(d):
+        for i in range(d):
+            for j in range(i + 1, d):
+                by_out: dict[int, dict[int, int]] = defaultdict(lambda: defaultdict(int))
+                for mid, c in bt.get((i, j), {}).items():
+                    for out in range(d):
+                        by_out[out][v_idx(out, mid, k)] += c
+                for m in range(d):
+                    for out, c in bt.get((m, j), {}).items():
+                        by_out[out][v_idx(m, i, k)] -= c
+                    for out, c in bt.get((i, m), {}).items():
+                        by_out[out][v_idx(m, j, k)] -= c
+                for rdict in by_out.values():
+                    nz = {col: val for col, val in rdict.items() if val != 0}
+                    if nz:
+                        rows.append(nz)
+    for k in range(d):
+        for i in range(d):
+            for j in range(i + 1, d):
+                by_out = defaultdict(lambda: defaultdict(int))
+                for mid, c in bt.get((i, j), {}).items():
+                    for out in range(d):
+                        by_out[out][v_idx(out, k, mid)] += c
+                for m in range(d):
+                    for out, c in bt.get((m, j), {}).items():
+                        by_out[out][v_idx(m, k, i)] -= c
+                    for out, c in bt.get((i, m), {}).items():
+                        by_out[out][v_idx(m, k, j)] -= c
+                for rdict in by_out.values():
+                    nz = {col: val for col, val in rdict.items() if val != 0}
+                    if nz:
+                        rows.append(nz)
+    if kind == "Bider":
+        return nvars, rows
+    for out in range(d):
+        for a in range(d):
+            if kind == "Bider_skew":
+                rows.append({v_idx(out, a, a): 2})
+            elif kind == "Bider_alt":
+                rows.append({v_idx(out, a, a): 1})
+            for b in range(a + 1, d):
+                if kind == "Bider_sym":
+                    rows.append({v_idx(out, a, b): 1, v_idx(out, b, a): -1})
+                elif kind in ("Bider_skew", "Bider_alt"):
+                    rows.append({v_idx(out, a, b): 1, v_idx(out, b, a): 1})
+    return nvars, rows
+
+
+def operator_linear_system(
+    tensor: IntegralStructureTensor,
+    space: str,
+) -> tuple[int, list[dict[int, int]]]:
+    """Return exact integer defining linear system `(nvars, sparse_rows)` for a named operator space:
+    `Der`, `Cent`, `QCent`, `Comm`, `Bider`, `Bider_sym`, `Bider_skew`, `Bider_alt`.
+    """
+    if space == "Der":
+        return _der_equations(tensor)
+    if space == "Cent":
+        return _cent_equations(tensor)
+    if space == "QCent":
+        return _qcent_equations(tensor)
+    if space == "Comm":
+        return _comm_equations(tensor)
+    if space in ("Bider", "Bider_sym", "Bider_skew", "Bider_alt"):
+        return _bider_equations(tensor, kind=space)
+    raise ValueError(
+        f"Unknown operator space {space!r}; choose from Der, Cent, QCent, Comm, Bider, Bider_sym, Bider_skew, Bider_alt."
+    )
+
+
 def paper1_closed_forms(model: GraphLieModel, char: int = 0) -> dict[str, int]:
     """Exact Paper 1 (+ char-2 leaf-shift QCent law) dimension closed forms for n_G."""
     n, m = model.n, model.m

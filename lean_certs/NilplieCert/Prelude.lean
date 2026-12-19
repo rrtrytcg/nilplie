@@ -302,6 +302,101 @@ def ExtendedSNFCert.rankModP {m n r : Nat} {ds : BTree Int} {M U Uinv V Vinv : S
   r - torsionCount p ds
 
 -- ============================================================================
+-- v0.3.0 Auto-Refutation Certificate Structures (Nullity Diff & Obstructions)
+-- ============================================================================
+
+/-- Refutation certificate proving two F_p linear systems `M1, M2` have strictly
+    different nullities (`n1 - r1 ≠ n2 - r2`), refuting claimed dimension equalities. -/
+structure ModPNullityDiffCert (p : Int) (m1 n1 r1 m2 n2 r2 : Nat)
+    (M1 subM1 subInv1 K1 Ksub1 KsubInv1 : SparseMat)
+    (pivRows1 pivCols1 kerCols1 : List Nat)
+    (M2 subM2 subInv2 K2 Ksub2 KsubInv2 : SparseMat)
+    (pivRows2 pivCols2 kerCols2 : List Nat) : Prop where
+  rank1 : ModPRankCert p m1 n1 r1 M1 subM1 subInv1 K1 Ksub1 KsubInv1 pivRows1 pivCols1 kerCols1
+  rank2 : ModPRankCert p m2 n2 r2 M2 subM2 subInv2 K2 Ksub2 KsubInv2 pivRows2 pivCols2 kerCols2
+  nullity_ne : n1 - r1 ≠ n2 - r2
+
+/-- Refutation certificate proving an F_p linear system `M` has nullity `n - r ≠ target`. -/
+structure ModPNullityNeTargetCert (p : Int) (m n r target : Nat)
+    (M subM subInv K Ksub KsubInv : SparseMat)
+    (pivRows pivCols kerCols : List Nat) : Prop where
+  rankCert : ModPRankCert p m n r M subM subInv K Ksub KsubInv pivRows pivCols kerCols
+  nullity_ne : n - r ≠ target
+
+/-- Matrix product over Z (`p = 0`) or F_p (`p ≥ 2`). -/
+def mulOptMod (p : Int) (A B : SparseMat) : SparseMat :=
+  if p ≥ 2 then sparseMulMod p A B else sparseMul A B
+
+/-- Lexicographic index of strictly increasing pair `(a, b)` with `0 ≤ a < b < d`. -/
+def pairIdx (d a b : Nat) : Nat :=
+  a * (2 * d - a - 1) / 2 + (b - a - 1)
+
+def evalC2Aux (cCol : SparseMat) (base : Nat) (sgn : Int) : Nat → SparseRow → SparseRow
+  | 0, acc => acc
+  | w + 1, acc =>
+    let v := matGet cCol (base + w) 0
+    evalC2Aux cCol base sgn w (if v == 0 then acc else insertEntry w (sgn * v) acc)
+
+def evalC2 (d : Nat) (cCol : SparseMat) (a b : Nat) : SparseRow :=
+  if a == b then []
+  else if a < b then evalC2Aux cCol (pairIdx d a b * d) 1 d []
+  else evalC2Aux cCol (pairIdx d b a * d) (-1) d []
+
+def compC2List (d : Nat) (cCol : SparseMat) (z : Nat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (mid, v1) :: rest, acc =>
+    compC2List d cCol z rest (addScaledRow v1 (evalC2 d cCol mid z) acc)
+
+/-- Exact primary Gerstenhaber square `Sq(c)(x, y, z) = c(c(x,y),z) + c(c(y,z),x) + c(c(z,x),y)`. -/
+def sqTriple (d : Nat) (cCol : SparseMat) (x y z : Nat) : SparseRow :=
+  let r1 := compC2List d cCol z (evalC2 d cCol x y) []
+  let r2 := compC2List d cCol x (evalC2 d cCol y z) r1
+  compC2List d cCol y (evalC2 d cCol z x) r2
+
+def checkSqRowAux (p : Int) (sqCol : SparseMat) (base : Nat) (expected : SparseRow) : Nat → Bool
+  | 0 => true
+  | w + 1 =>
+    let got := matGet sqCol (base + w) 0
+    let raw := rowGet expected w
+    let expV := if p ≥ 2 then raw % p else raw
+    (got == expV) && checkSqRowAux p sqCol base expected w
+
+def triplesList (d : Nat) : List (Nat × Nat × Nat) :=
+  (List.range d).flatMap fun x =>
+    (List.range d).flatMap fun y =>
+      if x < y then
+        (List.range d).filterMap fun z =>
+          if y < z then some (x, y, z) else none
+      else []
+
+def checkSqTriplesAux (p : Int) (d : Nat) (cCol sqCol : SparseMat) :
+    Nat → List (Nat × Nat × Nat) → Bool
+  | _, [] => true
+  | tIdx, (x, y, z) :: rest =>
+    let expected := sqTriple d cCol x y z
+    checkSqRowAux p sqCol (tIdx * d) expected d &&
+    checkSqTriplesAux p d cCol sqCol (tIdx + 1) rest
+
+/-- Pure-kernel check that `sqCol` equals the exact Gerstenhaber square `Sq(cCol)` over Z or F_p. -/
+def checkSqCol (p : Int) (d : Nat) (cCol sqCol : SparseMat) : Bool :=
+  checkSqTriplesAux p d cCol sqCol 0 (triplesList d)
+
+/-- Pure-kernel deformation obstruction certificate over Z (`p = 0`) or F_p (`p ≥ 2`):
+    verifies `d^2(c) = 0`, `sq = Sq(c)` directly from `c`, `lam^T * d^2 = 0`,
+    and `lam^T * Sq(c) ≠ 0`, proving `[Sq(c)] ≠ 0 ∈ H^3_CE(g, g)`! -/
+structure GerstenhaberObstructionCert (p : Int) (d nrows3 ncols2 : Nat)
+    (d2 cCol sqCol lamRow : SparseMat) : Prop where
+  p_valid : p = 0 ∨ p ≥ 2
+  validD2 : isValidMat nrows3 ncols2 d2 = true
+  validC : isValidMat ncols2 1 cCol = true
+  validSq : isValidMat nrows3 1 sqCol = true
+  validLam : isValidMat 1 nrows3 lamRow = true
+  c_is_cocycle : isZeroMat nrows3 (mulOptMod p d2 cCol) = true
+  sq_is_gerstenhaber : checkSqCol p d cCol sqCol = true
+  lam_annihilates_im : isZeroMat 1 (mulOptMod p lamRow d2) = true
+  pairing_nonzero : matGet (mulOptMod p lamRow sqCol) 0 0 ≠ 0
+
+-- ============================================================================
 -- Combinatorial Non-Equivalence Theorem (Zero-Dep Pure Kernel Proof)
 -- ============================================================================
 

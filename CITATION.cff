@@ -1,9 +1,9 @@
 cff-version: 1.2.0
-message: "If you use nilplie, the Phase 2 census datasets, the CAS bundles, or the zero-dependency Lean 4 certificates in your research, please cite this release."
+message: "If you use nilplie, the exact |V|<=7 Z-SNF or OEIS A000665 hypergraph census datasets, the CAS bundles, or the zero-dependency Lean 4 certificates in your research, please cite this release."
 type: software
-title: "nilplie: Exact Integral Tensor Core, Census & CAS Suite, Necropotence v0.1.5 Engine, and Pure-Kernel Zero-Dep Lean 4 Certificate Emitter"
-version: 0.2.0
-doi: 10.5281/zenodo.25403232
+title: "nilplie: Exact Integral Tensor & Deformation Engine, Complete |V|<=7 Z-SNF & OEIS A000665 Censuses, and Zero-Dep Lean 4 Auto-Refutation Compiler"
+version: 0.3.0
+doi: 10.5281/zenodo.25403231
 date-released: 2026-12-19
 license: MIT
 authors:
@@ -14,12 +14,14 @@ authors:
 repository-code: "https://github.com/rrtrytcg/nilplie"
 keywords:
   - Lie algebras
+  - Lie superalgebras
+  - Leibniz algebras
   - k-Lie algebras
   - Dani-Mainkar graph Lie algebras
   - 3-uniform hypergraphs
   - Smith Normal Form
   - Chevalley-Eilenberg cohomology
-  - Leibniz cohomology
+  - Gerstenhaber obstructions
   - python-flint
   - Lean 4
   - exact arithmetic

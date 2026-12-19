@@ -64,10 +64,10 @@ jobs:
           proc = subprocess.run(["lake", "env", "lean", "VerifyAxioms.lean"], capture_output=True, text=True, check=True)
           allowed = {"propext", "Classical.choice", "Quot.sound"}
           entries = proc.stdout.split("depends on axioms:")[1:]
-          assert len(entries) == 93, len(entries)
+          assert len(entries) == 100, len(entries)
           for e in entries:
               inner = e.split("[", 1)[1].split("]", 1)[0]
               used = {tok.strip() for tok in inner.split(",") if tok.strip()}
               assert used <= allowed, used - allowed
-          print("LEAN_3AXIOM_AND_LEANCHECKER_AUDIT: PASS (93/93 theorems)")
+          print("LEAN_3AXIOM_AND_LEANCHECKER_AUDIT: PASS (100/100 theorems)")
           '

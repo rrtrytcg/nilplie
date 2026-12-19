@@ -1,9 +1,13 @@
-"""Unified `nilplie` CLI (Phase 3 `nilplie certify` + convenience subcommands).
+"""Unified `nilplie` CLI (`nilplie certify` + `nilplie snipe` auto-refutation pipe).
 
 Examples:
     nilplie certify --graph "C~" --h2-neg2 --out K4Cert.lean
     nilplie certify --hypergraph "H3:5:0-1-2;0-3-4" --twist-quad 1,2,3,4 --out Sunflower5Cert.lean
     nilplie certify --showcase "C:\\Games\\LIE math\\outputs\\phase3_lean_certs"
+    nilplie snipe --domain graphs --claim qcent_eq_comm --out RefuteQCent.lean --verify-lean
+    nilplie snipe --domain graphs --expr "dim_QCent == dim_Comm" --primes 2,3 --verify-lean
+    nilplie snipe --domain hypergraphs --claim k3_1v3_implies_2v2_trivial --min-n 5 --max-n 5 --verify-lean
+    nilplie snipe --domain algebras --claim all_h2_unobstructed --primes 0,2,3 --verify-lean
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from nilplie.certificates import (
     emit_hypergraph_cert_standalone,
     generate_phase3_showcase_project,
 )
+from nilplie.sniper import snipe_conjecture
 
 
 def _parse_int_tuple(raw: str, expected_len: int) -> tuple[int, ...]:
@@ -26,10 +31,15 @@ def _parse_int_tuple(raw: str, expected_len: int) -> tuple[int, ...]:
     return tuple(parts)
 
 
+def _parse_int_list(raw: str) -> list[int]:
+    return [int(x.strip()) for x in raw.split(",") if x.strip()]
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="nilplie", description="nilplie exact integral tensor & Lean 4 CLI.")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
+    # --- Subcommand 1: certify ---
     cert_p = sub.add_parser("certify", help="Emit pure-kernel zero-dep Lean 4 certificates (zero native_decide).")
     src = cert_p.add_mutually_exclusive_group(required=True)
     src.add_argument("--graph", type=str, help="graph6 string for a binary Dani-Mainkar graph Lie algebra.")
@@ -43,6 +53,63 @@ def main(argv: list[str] | None = None) -> int:
     cert_p.add_argument("--twist-d", type=int, default=2, help="Integer twist parameter d >= 1 (default: 2).")
     cert_p.add_argument("--h2-neg2", action="store_true", help="Also emit Track 2 ExtendedSNF cert for H^2_CE_{-2}.")
     cert_p.add_argument("--prime", type=int, default=3, help="Prime p for H^2_CE_{-2} torsion summary (default: 3).")
+
+    # --- Subcommand 2: snipe (Necropotence v0.2 -> nilplie certify auto-refutation pipe) ---
+    snipe_p = sub.add_parser(
+        "snipe",
+        help="Auto-refutation pipe: sweep graphs/hypergraphs/algebras and emit a verified Lean 4 counterexample.",
+    )
+    snipe_p.add_argument(
+        "--domain",
+        choices=("graphs", "hypergraphs", "algebras"),
+        default="graphs",
+        help="Search domain (default: graphs).",
+    )
+    claim_grp = snipe_p.add_mutually_exclusive_group(required=True)
+    claim_grp.add_argument(
+        "--claim",
+        type=str,
+        help=(
+            "Built-in conjecture name. Graphs: qcent_eq_comm, bider_skew_eq_alt, "
+            "h2_ce_wneg2_torsion_free, h2_ce_wneg2_char2_free, all_h2_unobstructed. "
+            "Hypergraphs: k3_1v3_implies_2v2_trivial, k3_all7_snf_rigid. "
+            "Algebras: all_h2_unobstructed, h2_ce_torsion_free, qcent_eq_comm."
+        ),
+    )
+    claim_grp.add_argument(
+        "--expr",
+        type=str,
+        help='Safe integer/boolean graph predicate expression (e.g. "dim_QCent == dim_Comm").',
+    )
+    snipe_p.add_argument("--min-n", type=int, default=2, help="Minimum vertex count (default: 2).")
+    snipe_p.add_argument("--max-n", type=int, default=5, help="Maximum vertex count (default: 5).")
+    snipe_p.add_argument("--max-edges", type=int, default=None, help="Optional edge cap for hypergraph sweeps.")
+    snipe_p.add_argument(
+        "--primes",
+        type=str,
+        default="2,3,5,7",
+        help="Comma-separated characteristics to sweep; include 0 for Z/Q (default: 2,3,5,7).",
+    )
+    snipe_p.add_argument(
+        "--algebra-file",
+        type=Path,
+        action="append",
+        default=[],
+        help="Optional GAP (.g), Magma (.m), or JSON (.json) algebra file (repeatable).",
+    )
+    snipe_p.add_argument("--out", type=Path, default=None, help="Output standalone .lean certificate path.")
+    snipe_p.add_argument("--module-name", type=str, default=None, help="Lean module / namespace name.")
+    snipe_p.add_argument(
+        "--verify-lean",
+        action="store_true",
+        help="Run `lake build` + 3-axiom audit + `leanchecker --fresh` on the emitted refutation cert.",
+    )
+    snipe_p.add_argument(
+        "--verify-dir",
+        type=Path,
+        default=None,
+        help="Optional persistent Lake project directory for --verify-lean.",
+    )
 
     args = parser.parse_args(argv)
 
@@ -80,6 +147,29 @@ def main(argv: list[str] | None = None) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(code, encoding="utf-8", newline="\n")
         print(json.dumps({"out": str(args.out), "theorems": thms}, indent=2))
+        return 0
+
+    if args.cmd == "snipe":
+        claim = "custom" if args.expr is not None else args.claim
+        res = snipe_conjecture(
+            claim,
+            domain=args.domain,
+            expr=args.expr,
+            min_n=args.min_n,
+            max_n=args.max_n,
+            max_edges=args.max_edges,
+            primes=_parse_int_list(args.primes),
+            algebra_files=args.algebra_file,
+            module_name=args.module_name,
+            out_lean=args.out,
+            verify_lean=args.verify_lean,
+            verify_dir=args.verify_dir,
+        )
+        # Strip raw lean_code from JSON stdout so terminal output stays readable
+        summary = {k: v for k, v in res.items() if k != "lean_code"}
+        if "lean_code" in res:
+            summary["lean_code_bytes"] = len(res["lean_code"].encode("utf-8"))
+        print(json.dumps(summary, indent=2))
         return 0
 
     return 1

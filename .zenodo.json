@@ -1,7 +1,7 @@
 {
-  "title": "nilplie v0.2.0: Exact Integral Tensor Core, |V|<=8 & k=3 Hypergraph Censuses, GAP/Magma/Sage Bundles, Necropotence v0.1.5, and Pure-Kernel Zero-Dep Lean 4 Certificates",
+  "title": "nilplie v0.3.0: Exact Integral Tensor & Deformation Engine, Complete |V|<=7 Z-SNF & OEIS A000665 Censuses, and Zero-Dep Lean 4 Auto-Refutation Compiler",
   "upload_type": "software",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "MIT",
   "creators": [
     {
@@ -11,15 +11,17 @@
   ],
   "keywords": [
     "Lie algebras",
+    "Lie superalgebras",
+    "Leibniz algebras",
     "k-Lie algebras",
     "Dani-Mainkar graph Lie algebras",
     "3-uniform hypergraphs",
     "Smith Normal Form",
     "Chevalley-Eilenberg cohomology",
-    "Leibniz cohomology",
+    "Gerstenhaber obstructions",
     "python-flint",
     "Lean 4",
     "exact arithmetic"
   ],
-  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library for nilpotent Lie, Leibniz, and k-Lie / k-uniform hypergraph algebras, paired with: (1) complete Parquet/CSV/JSONL censuses across all 208 graphs |V|<=6, all 1,044 graphs |V|=7 (verifying Paper 4 Conjecture 5.1 on 856/856 non-threshold graphs), all 12,346 graphs |V|=8, and 117 3-uniform hypergraphs (3<=n<=6) including all four 1|3 and three balanced 2|2 flattening cuts; (2) 42 ready-to-load GAP, Magma, and SageMath witness files; (3) the Necropotence v0.1.5 dual-binary Meshugah falsification engine and bundled validator; and (4) 93 pure-kernel zero-dependency Lean 4.36.0 certificate theorems verified via lake build and leanchecker --fresh with zero sorry, zero native_decide, and strict 3-axiom compliance."
+  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.3.0 introduces: (1) a sparse +/-1 Markowitz SNF pre-reducer reducing K_7 (9296x5439) exact Z-SNF to 200 ms and yielding unconditional 100% exact integral Z-SNF datasets across all 208 graphs |V|<=6 and all 1,044 graphs |V|=7 (proving every nontrivial factor lies in {2, 3, 6} with zero p^2 or p>=5 torsion), alongside the 12,346-graph |V|=8 dataset and the COMPLETE OEIS A000665 3-uniform hypergraph census (all 2,177 hypergraphs on 3<=n<=6 across all 7 flattening cuts and Der_0 over F_2/F_3); (2) universal structure-constant ingestion (GAP/LieAlgDB, Magma, JSON, Leibniz, Lie superalgebras) plus exact general adjoint H^k_CE(g, g) and char-universal Gerstenhaber / Nijenhuis-Richardson quadratic obstructions Sq(c) (exposing char-5 torsion in F_{2,3} and obstructed deformations in Vergne filiform Q_6); (3) the `nilplie snipe` Necropotence v0.2 -> zero-dep Lean 4.36.0 auto-refutation compiler; and (4) 100 pure-kernel zero-dependency Lean 4.36.0 certificate theorems across 10 modules verified via lake build and leanchecker --fresh with zero sorry, zero native_decide, and strict 3-axiom compliance."
 }

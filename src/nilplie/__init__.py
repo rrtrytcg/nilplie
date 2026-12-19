@@ -1,5 +1,6 @@
 """nilplie: Exact-arithmetic integral structure tensor core (python-flint),
-Phase 2 census & CAS interop exporters, and Necropotence / Meshugah v0.1.5 falsification engine.
+universal Lie/Leibniz/super/k-Lie cohomology & Gerstenhaber obstruction engine,
+Phase 2 census & CAS interop exporters, and Necropotence -> zero-dep Lean 4 auto-refutation compiler.
 """
 
 from nilplie.census import (
@@ -13,12 +14,17 @@ from nilplie.census import (
     write_zenodo_manifest,
 )
 from nilplie.certificates import (
+    ALLOWED_LEAN_AXIOMS,
+    emit_gerstenhaber_obstruction_cert,
     emit_graph_cert_standalone,
     emit_graph_h2_neg2_torsion_cert,
     emit_hypergraph_cert_standalone,
     emit_k3_2v2_torsion_cert,
     emit_k3_seven_flattening_blind_cert,
+    emit_mod_p_nullity_diff_cert,
+    emit_mod_p_nullity_ne_target_cert,
     generate_phase3_showcase_project,
+    verify_lean_cert_code,
 )
 from nilplie.cohomology import (
     ce_h2_adjoint_graded,
@@ -48,6 +54,14 @@ from nilplie.constructors import (
     path_graph,
     petersen_graph,
     star_graph,
+)
+from nilplie.deformations import (
+    ce_adjoint_coboundary_matrix,
+    ce_adjoint_cohomology,
+    check_obstruction_witness,
+    find_obstructed_cocycle,
+    gerstenhaber_square,
+    nijenhuis_richardson_bracket,
 )
 from nilplie.enumeration import (
     OEIS_3UNIFORM_HYPERGRAPHS,
@@ -88,8 +102,23 @@ from nilplie.flint_linalg import (
     right_inverse_z,
     saturate_row_lattice_z,
     snf_invariants,
+    snf_invariants_sparse,
     torsion_primes_from_snf,
     trivial_snf_factorization_z,
+)
+from nilplie.ingestion import (
+    SuperStructureTensor,
+    check_right_leibniz,
+    filiform_model,
+    free_nilpotent_2_3,
+    from_gap_sc_table,
+    from_json_sc_table,
+    from_magma_sc_table,
+    heisenberg_super,
+    leibniz_cyclic_3,
+    osp_1_2,
+    solvable_aff1,
+    vergne_filiform,
 )
 from nilplie.interop import (
     export_key_counterexamples_bundle,
@@ -108,10 +137,16 @@ from nilplie.operators import (
     der_dim,
     der_snf,
     gder_dim,
+    operator_linear_system,
     paper1_closed_forms,
     qcent_dim,
     qcent_snf,
     qder_dim,
+)
+from nilplie.sniper import (
+    eval_safe_predicate,
+    load_algebra_file,
+    snipe_conjecture,
 )
 from nilplie.structure import (
     center_dim,
@@ -131,9 +166,10 @@ from nilplie.structure import (
 )
 from nilplie.tensor import IntegralStructureTensor
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 __all__ = [
+    "ALLOWED_LEAN_AXIOMS",
     "BALANCED_2V2_CUTS",
     "OEIS_3UNIFORM_HYPERGRAPHS",
     "OEIS_ALL_GRAPHS",
@@ -141,11 +177,14 @@ __all__ = [
     "GraphLieModel",
     "HypergraphLieModel",
     "IntegralStructureTensor",
+    "SuperStructureTensor",
     "__version__",
     "all_bipartition_flattening_snfs",
     "all_flattening_snfs",
     "balanced_2v2_flattening_snfs",
     "bider_dims",
+    "ce_adjoint_coboundary_matrix",
+    "ce_adjoint_cohomology",
     "ce_h2_adjoint_graded",
     "ce_h2_adjoint_weight_neg2_matrix",
     "ce_h2_trivial_dim",
@@ -154,6 +193,8 @@ __all__ = [
     "center_dim",
     "check_filippov",
     "check_jacobi",
+    "check_obstruction_witness",
+    "check_right_leibniz",
     "comm_dim",
     "complete_graph",
     "cycle_graph",
@@ -166,26 +207,38 @@ __all__ = [
     "derived_series_dims",
     "det_z",
     "disjunctive_vicinal_count",
+    "emit_gerstenhaber_obstruction_cert",
     "emit_graph_cert_standalone",
     "emit_graph_h2_neg2_torsion_cert",
     "emit_hypergraph_cert_standalone",
     "emit_k3_2v2_torsion_cert",
     "emit_k3_seven_flattening_blind_cert",
+    "emit_mod_p_nullity_diff_cert",
+    "emit_mod_p_nullity_ne_target_cert",
     "encode_graph6",
     "encode_hypergraph_canon",
+    "eval_safe_predicate",
     "export_key_counterexamples_bundle",
     "extended_snf_z",
     "filiform",
+    "filiform_model",
     "find_k3_7flattening_blind_witness",
     "find_nauty_tool",
+    "find_obstructed_cocycle",
     "find_paper4_conjecture51_witness",
+    "free_nilpotent_2_3",
+    "from_gap_sc_table",
     "from_graph",
     "from_graph6",
     "from_hypergraph",
+    "from_json_sc_table",
+    "from_magma_sc_table",
     "gder_dim",
     "generate_phase3_showcase_project",
+    "gerstenhaber_square",
     "graph_flattening_snfs",
     "heisenberg",
+    "heisenberg_super",
     "hnf_matrix",
     "hypergraph_balanced_2v2_snfs",
     "hypergraph_disjoint_triple_twist",
@@ -201,13 +254,18 @@ __all__ = [
     "is_snf_trivial",
     "is_threshold_graph",
     "is_vicinal_antichain",
+    "leibniz_cyclic_3",
     "leibniz_hl2_trivial_dim",
+    "load_algebra_file",
     "lower_central_series_dims",
     "mod_p_rank_certificate",
+    "nijenhuis_richardson_bracket",
     "nilpotency_class",
     "nontrivial_component_count",
     "nullspace_mod_p",
     "nullspace_z",
+    "operator_linear_system",
+    "osp_1_2",
     "paper1_closed_forms",
     "paper2_3_closed_forms",
     "paper4_twisted_zform",
@@ -226,6 +284,9 @@ __all__ = [
     "saturate_row_lattice_z",
     "slice_rank_profile_mod_p",
     "snf_invariants",
+    "snf_invariants_sparse",
+    "snipe_conjecture",
+    "solvable_aff1",
     "star_graph",
     "stream_genbg_k_uniform",
     "stream_geng",
@@ -240,6 +301,8 @@ __all__ = [
     "torsion_primes_from_snf",
     "triangle_count",
     "trivial_snf_factorization_z",
+    "vergne_filiform",
+    "verify_lean_cert_code",
     "vicinal_preorder",
     "write_census_dataset",
     "write_zenodo_manifest",

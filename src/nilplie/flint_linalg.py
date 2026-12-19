@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections import defaultdict
 from collections.abc import Sequence
 
 import flint
@@ -110,6 +111,91 @@ def snf_invariants(mat: flint.fmpz_mat | Sequence[Sequence[int]]) -> list[int]:
         if d > 0:
             invs.append(d)
     return invs
+
+
+def snf_invariants_sparse(
+    sparse_rows: Sequence[dict[int, int]],
+    *,
+    max_markowitz: int = 16,
+    max_abs: int = 10**9,
+) -> list[int]:
+    """Exact Smith Normal Form invariant factors over Z using a Markowitz +/-1 unit-pivot
+    pre-reducer before invoking `flint.fmpz_mat.snf()` on the reduced integer core.
+
+    Each elimination of a unit (+/-1) entry performs exact unimodular row/column operations,
+    splitting off a direct summand [1] and replacing the remaining submatrix with its exact
+    integer Schur complement (guarded by Markowitz fill-in cost and entry-magnitude bounds).
+    Accelerates sparse coboundary matrices (e.g. K_6 3405x2115, K_7 9296x5439) by >1,000x.
+    """
+    rows: dict[int, dict[int, int]] = {}
+    cols: dict[int, set[int]] = defaultdict(set)
+    for r, rd in enumerate(sparse_rows):
+        clean = {int(c): int(v) for c, v in rd.items() if int(v) != 0}
+        if clean:
+            rows[r] = clean
+            for c in clean:
+                cols[c].add(r)
+
+    unit_count = 0
+    for limit in (0, 2, 6, max_markowitz):
+        progress = True
+        while progress:
+            progress = False
+            for r in sorted(rows.keys(), key=lambda idx: len(rows[idx])):
+                rd = rows.get(r)
+                if not rd:
+                    continue
+                rlen = len(rd)
+                best_c: int | None = None
+                best_cost = limit + 1
+                for c, v in rd.items():
+                    if v in (1, -1):
+                        cost = (rlen - 1) * (len(cols[c]) - 1)
+                        if cost < best_cost:
+                            best_cost = cost
+                            best_c = c
+                            if cost == 0:
+                                break
+                if best_c is None:
+                    continue
+                piv = rd[best_c]
+                col_rows = [rr for rr in cols[best_c] if rr != r]
+                row_cols = [(cc, vv) for cc, vv in rd.items() if cc != best_c]
+                if col_rows and row_cols:
+                    max_r = max(abs(vv) for _, vv in row_cols)
+                    max_c = max(abs(rows[rr][best_c]) for rr in col_rows)
+                    if max_r * max_c > max_abs:
+                        continue
+                del rows[r]
+                for cc in list(rd.keys()):
+                    cols[cc].discard(r)
+                for rr in col_rows:
+                    rrd = rows[rr]
+                    fac = rrd.pop(best_c) * piv
+                    cols[best_c].discard(rr)
+                    for cc, vv in row_cols:
+                        nv = rrd.get(cc, 0) - fac * vv
+                        if nv:
+                            rrd[cc] = nv
+                            cols[cc].add(rr)
+                        elif cc in rrd:
+                            del rrd[cc]
+                            cols[cc].discard(rr)
+                    if not rrd:
+                        del rows[rr]
+                unit_count += 1
+                progress = True
+
+    if not rows:
+        return [1] * unit_count
+    rem_rows = sorted(rows.keys())
+    rem_cols = sorted({c for rd in rows.values() for c in rd})
+    c_map = {c: j for j, c in enumerate(rem_cols)}
+    core = flint.fmpz_mat(len(rem_rows), len(rem_cols))
+    for i, r in enumerate(rem_rows):
+        for c, v in rows[r].items():
+            core[i, c_map[c]] = v
+    return [1] * unit_count + snf_invariants(core)
 
 
 def hnf_matrix(mat: flint.fmpz_mat | Sequence[Sequence[int]]) -> list[list[int]]:

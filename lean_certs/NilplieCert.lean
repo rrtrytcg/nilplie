@@ -4,3 +4,7 @@ import NilplieCert.TwoK3Cert
 import NilplieCert.H3_5_4_Torsion2v2Cert
 import NilplieCert.K3Char3Cert
 import NilplieCert.K4Char3Cert
+import NilplieCert.RefuteK2QCentNeComm
+import NilplieCert.RefuteQ6ObsZ
+import NilplieCert.RefuteQ6ObsF2
+import NilplieCert.RefuteF23Char5H2

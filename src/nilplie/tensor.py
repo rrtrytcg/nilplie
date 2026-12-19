@@ -84,6 +84,25 @@ class IntegralStructureTensor:
                     return False
         return True
 
+    def check_jacobi(self, p: int | None = None) -> bool:
+        """Verify the exact Jacobi identity for an arity-2 tensor over Z (`p=None`) or F_p."""
+        if self.arity != 2:
+            raise ValueError("check_jacobi requires arity=2.")
+        d = self.dim
+        bt = self.bracket_table()
+        for i in range(d):
+            for j in range(i + 1, d):
+                for k in range(j + 1, d):
+                    acc: dict[int, int] = {}
+                    for a, b, c in ((i, j, k), (j, k, i), (k, i, j)):
+                        for mid, c1 in bt.get((b, c), {}).items():
+                            for out, c2 in bt.get((a, mid), {}).items():
+                                acc[out] = acc.get(out, 0) + c1 * c2
+                    for val in acc.values():
+                        if (val % p if p is not None else val) != 0:
+                            return False
+        return True
+
     def mode_flattening(
         self,
         mode: int,

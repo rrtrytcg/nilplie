@@ -10,8 +10,12 @@ from collections.abc import Sequence
 import flint
 
 from nilplie.constructors import GraphLieModel, HypergraphLieModel
-from nilplie.flint_linalg import rank_mod_p, snf_invariants, to_fmpz_mat
+from nilplie.flint_linalg import rank_mod_p, snf_invariants_sparse
 from nilplie.tensor import IntegralStructureTensor
+
+
+def _dense_to_sparse_rows(mat: Sequence[Sequence[int]]) -> list[dict[int, int]]:
+    return [{j: int(v) for j, v in enumerate(row) if int(v) != 0} for row in mat]
 
 BALANCED_2V2_CUTS: tuple[tuple[tuple[int, int], tuple[int, int]], ...] = (
     ((1, 2), (3, 4)),
@@ -28,7 +32,7 @@ def all_flattening_snfs(
     out: dict[int, list[int]] = {}
     for mode in range(1, tensor.order + 1):
         mat = tensor.mode_flattening(mode, axis_indices=axis_indices)
-        out[mode] = snf_invariants(to_fmpz_mat(mat))
+        out[mode] = snf_invariants_sparse(_dense_to_sparse_rows(mat))
     return out
 
 
@@ -44,7 +48,7 @@ def balanced_2v2_flattening_snfs(
     out: dict[tuple[tuple[int, int], tuple[int, int]], list[int]] = {}
     for row_modes, col_modes in BALANCED_2V2_CUTS:
         mat = tensor.matricization(row_modes, col_modes, axis_indices=axis_indices)
-        out[(row_modes, col_modes)] = snf_invariants(to_fmpz_mat(mat))
+        out[(row_modes, col_modes)] = snf_invariants_sparse(_dense_to_sparse_rows(mat))
     return out
 
 
@@ -67,7 +71,7 @@ def all_bipartition_flattening_snfs(
                 continue
             seen.add(key_set)
             mat = tensor.matricization(r_modes, c_modes, axis_indices=axis_indices)
-            out[(r_modes, c_modes)] = snf_invariants(to_fmpz_mat(mat))
+            out[(r_modes, c_modes)] = snf_invariants_sparse(_dense_to_sparse_rows(mat))
     return out
 
 

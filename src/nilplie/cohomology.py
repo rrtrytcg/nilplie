@@ -7,9 +7,8 @@ from collections import defaultdict
 
 from nilplie.constructors import GraphLieModel
 from nilplie.flint_linalg import (
-    snf_invariants,
+    snf_invariants_sparse,
     sparse_system_rank,
-    sparse_to_fmpz_mat,
     torsion_primes_from_snf,
 )
 from nilplie.structure import (
@@ -63,10 +62,8 @@ def ce_h2_trivial_integral(tensor: IntegralStructureTensor) -> dict[str, object]
         if nz:
             d2_rows.append(nz)
 
-    M1 = sparse_to_fmpz_mat(len(d1_rows), d, d1_rows)
-    M2 = sparse_to_fmpz_mat(len(d2_rows), len(pairs), d2_rows)
-    snf1 = snf_invariants(M1)
-    snf2 = snf_invariants(M2)
+    snf1 = snf_invariants_sparse(d1_rows)
+    snf2 = snf_invariants_sparse(d2_rows)
     rank_d1 = len(snf1)
     rank_d2 = len(snf2)
     dim_q = len(pairs) - rank_d2 - rank_d1
@@ -304,7 +301,7 @@ def ce_h2_adjoint_graded(
                 if nz:
                     d1_rows.append(nz)
         if with_snf:
-            snf1 = snf_invariants(sparse_to_fmpz_mat(len(d1_rows), c1_dim, d1_rows))
+            snf1 = snf_invariants_sparse(d1_rows)
             return {
                 "weight": 0,
                 "dim": c2_dim - len(snf1),
@@ -384,8 +381,8 @@ def ce_h2_adjoint_graded(
                     d2_rows.append(nz)
 
         if with_snf:
-            snf1 = snf_invariants(sparse_to_fmpz_mat(len(d1_rows), c1_dim, d1_rows))
-            snf2 = snf_invariants(sparse_to_fmpz_mat(len(d2_rows), c2_dim, d2_rows))
+            snf1 = snf_invariants_sparse(d1_rows)
+            snf2 = snf_invariants_sparse(d2_rows)
             tp = sorted(set(torsion_primes_from_snf(snf1)) | set(torsion_primes_from_snf(snf2)))
             return {
                 "weight": -1,
@@ -401,7 +398,7 @@ def ce_h2_adjoint_graded(
     if weight == -2:
         d2_rows, c2_dim = ce_h2_adjoint_weight_neg2_matrix(model)
         if with_snf:
-            snf2 = snf_invariants(sparse_to_fmpz_mat(len(d2_rows), c2_dim, d2_rows))
+            snf2 = snf_invariants_sparse(d2_rows)
             return {
                 "weight": -2,
                 "dim": c2_dim - len(snf2),
@@ -431,7 +428,7 @@ def ce_h2_adjoint_graded(
             for w in range(n):
                 d2_rows.append({ep_idx[key] * n + w: -s})
     if with_snf:
-        snf2 = snf_invariants(sparse_to_fmpz_mat(len(d2_rows), c2_dim, d2_rows))
+        snf2 = snf_invariants_sparse(d2_rows)
         return {
             "weight": -3,
             "dim": c2_dim - len(snf2),

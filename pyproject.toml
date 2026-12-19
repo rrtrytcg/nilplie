@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nilplie"
-version = "0.2.0"
-description = "Exact-arithmetic integral structure tensor core (python-flint) and Necropotence/Meshugah v0.1.5 falsification engine for nilpotent Lie, Leibniz, and k-Lie algebras."
+version = "0.3.0"
+description = "Exact-arithmetic integral structure tensor core (python-flint), universal Lie/Leibniz/super/k-Lie deformation & SNF engine, and Necropotence -> zero-dep Lean 4 auto-refutation compiler."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.11"

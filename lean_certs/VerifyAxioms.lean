@@ -94,3 +94,10 @@ import NilplieCert
 #print axioms NilplieCert.K4Char3Cert.h2_neg2_nullity_Q
 #print axioms NilplieCert.K4Char3Cert.h2_neg2_torsion_count_p3
 #print axioms NilplieCert.K4Char3Cert.h2_neg2_nullity_F3
+#print axioms NilplieCert.RefuteK2QCentNeComm.qcent_rank_cert
+#print axioms NilplieCert.RefuteK2QCentNeComm.comm_rank_cert
+#print axioms NilplieCert.RefuteK2QCentNeComm.refutation_nullity_diff
+#print axioms NilplieCert.RefuteQ6ObsZ.refutation_obstructed_deformation
+#print axioms NilplieCert.RefuteQ6ObsF2.refutation_obstructed_deformation
+#print axioms NilplieCert.RefuteF23Char5H2.d2_f23_rank_cert
+#print axioms NilplieCert.RefuteF23Char5H2.refutation_nullity_ne_target

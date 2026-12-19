@@ -27,6 +27,9 @@ from __future__ import annotations
 
 import itertools
 import re
+import subprocess
+import tempfile
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -41,6 +44,12 @@ from nilplie.constructors import (
     hypergraph_link_quad_twist,
     paper4_twisted_zform,
 )
+from nilplie.deformations import (
+    ce_adjoint_coboundary_matrix,
+    ce_adjoint_cohomology,
+    check_obstruction_witness,
+    find_obstructed_cocycle,
+)
 from nilplie.enumeration import decode_hypergraph_canon
 from nilplie.flattenings import BALANCED_2V2_CUTS
 from nilplie.flint_linalg import (
@@ -50,7 +59,11 @@ from nilplie.flint_linalg import (
     snf_invariants,
     trivial_snf_factorization_z,
 )
+from nilplie.ingestion import free_nilpotent_2_3, vergne_filiform
+from nilplie.operators import operator_linear_system
 from nilplie.tensor import IntegralStructureTensor
+
+ALLOWED_LEAN_AXIOMS: frozenset[str] = frozenset({"propext", "Classical.choice", "Quot.sound"})
 
 LEAN_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 
@@ -356,6 +369,101 @@ def ExtendedSNFCert.nullityModP {m n r : Nat} {ds : BTree Int} {M U Uinv V Vinv 
 def ExtendedSNFCert.rankModP {m n r : Nat} {ds : BTree Int} {M U Uinv V Vinv : SparseMat}
     (_ : ExtendedSNFCert m n r ds M U Uinv V Vinv) (p : Int) : Nat :=
   r - torsionCount p ds
+
+-- ============================================================================
+-- v0.3.0 Auto-Refutation Certificate Structures (Nullity Diff & Obstructions)
+-- ============================================================================
+
+/-- Refutation certificate proving two F_p linear systems `M1, M2` have strictly
+    different nullities (`n1 - r1 ≠ n2 - r2`), refuting claimed dimension equalities. -/
+structure ModPNullityDiffCert (p : Int) (m1 n1 r1 m2 n2 r2 : Nat)
+    (M1 subM1 subInv1 K1 Ksub1 KsubInv1 : SparseMat)
+    (pivRows1 pivCols1 kerCols1 : List Nat)
+    (M2 subM2 subInv2 K2 Ksub2 KsubInv2 : SparseMat)
+    (pivRows2 pivCols2 kerCols2 : List Nat) : Prop where
+  rank1 : ModPRankCert p m1 n1 r1 M1 subM1 subInv1 K1 Ksub1 KsubInv1 pivRows1 pivCols1 kerCols1
+  rank2 : ModPRankCert p m2 n2 r2 M2 subM2 subInv2 K2 Ksub2 KsubInv2 pivRows2 pivCols2 kerCols2
+  nullity_ne : n1 - r1 ≠ n2 - r2
+
+/-- Refutation certificate proving an F_p linear system `M` has nullity `n - r ≠ target`. -/
+structure ModPNullityNeTargetCert (p : Int) (m n r target : Nat)
+    (M subM subInv K Ksub KsubInv : SparseMat)
+    (pivRows pivCols kerCols : List Nat) : Prop where
+  rankCert : ModPRankCert p m n r M subM subInv K Ksub KsubInv pivRows pivCols kerCols
+  nullity_ne : n - r ≠ target
+
+/-- Matrix product over Z (`p = 0`) or F_p (`p ≥ 2`). -/
+def mulOptMod (p : Int) (A B : SparseMat) : SparseMat :=
+  if p ≥ 2 then sparseMulMod p A B else sparseMul A B
+
+/-- Lexicographic index of strictly increasing pair `(a, b)` with `0 ≤ a < b < d`. -/
+def pairIdx (d a b : Nat) : Nat :=
+  a * (2 * d - a - 1) / 2 + (b - a - 1)
+
+def evalC2Aux (cCol : SparseMat) (base : Nat) (sgn : Int) : Nat → SparseRow → SparseRow
+  | 0, acc => acc
+  | w + 1, acc =>
+    let v := matGet cCol (base + w) 0
+    evalC2Aux cCol base sgn w (if v == 0 then acc else insertEntry w (sgn * v) acc)
+
+def evalC2 (d : Nat) (cCol : SparseMat) (a b : Nat) : SparseRow :=
+  if a == b then []
+  else if a < b then evalC2Aux cCol (pairIdx d a b * d) 1 d []
+  else evalC2Aux cCol (pairIdx d b a * d) (-1) d []
+
+def compC2List (d : Nat) (cCol : SparseMat) (z : Nat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (mid, v1) :: rest, acc =>
+    compC2List d cCol z rest (addScaledRow v1 (evalC2 d cCol mid z) acc)
+
+/-- Exact primary Gerstenhaber square `Sq(c)(x, y, z) = c(c(x,y),z) + c(c(y,z),x) + c(c(z,x),y)`. -/
+def sqTriple (d : Nat) (cCol : SparseMat) (x y z : Nat) : SparseRow :=
+  let r1 := compC2List d cCol z (evalC2 d cCol x y) []
+  let r2 := compC2List d cCol x (evalC2 d cCol y z) r1
+  compC2List d cCol y (evalC2 d cCol z x) r2
+
+def checkSqRowAux (p : Int) (sqCol : SparseMat) (base : Nat) (expected : SparseRow) : Nat → Bool
+  | 0 => true
+  | w + 1 =>
+    let got := matGet sqCol (base + w) 0
+    let raw := rowGet expected w
+    let expV := if p ≥ 2 then raw % p else raw
+    (got == expV) && checkSqRowAux p sqCol base expected w
+
+def triplesList (d : Nat) : List (Nat × Nat × Nat) :=
+  (List.range d).flatMap fun x =>
+    (List.range d).flatMap fun y =>
+      if x < y then
+        (List.range d).filterMap fun z =>
+          if y < z then some (x, y, z) else none
+      else []
+
+def checkSqTriplesAux (p : Int) (d : Nat) (cCol sqCol : SparseMat) :
+    Nat → List (Nat × Nat × Nat) → Bool
+  | _, [] => true
+  | tIdx, (x, y, z) :: rest =>
+    let expected := sqTriple d cCol x y z
+    checkSqRowAux p sqCol (tIdx * d) expected d &&
+    checkSqTriplesAux p d cCol sqCol (tIdx + 1) rest
+
+/-- Pure-kernel check that `sqCol` equals the exact Gerstenhaber square `Sq(cCol)` over Z or F_p. -/
+def checkSqCol (p : Int) (d : Nat) (cCol sqCol : SparseMat) : Bool :=
+  checkSqTriplesAux p d cCol sqCol 0 (triplesList d)
+
+/-- Pure-kernel deformation obstruction certificate over Z (`p = 0`) or F_p (`p ≥ 2`):
+    verifies `d^2(c) = 0`, `sq = Sq(c)` directly from `c`, `lam^T * d^2 = 0`,
+    and `lam^T * Sq(c) ≠ 0`, proving `[Sq(c)] ≠ 0 ∈ H^3_CE(g, g)`! -/
+structure GerstenhaberObstructionCert (p : Int) (d nrows3 ncols2 : Nat)
+    (d2 cCol sqCol lamRow : SparseMat) : Prop where
+  p_valid : p = 0 ∨ p ≥ 2
+  validD2 : isValidMat nrows3 ncols2 d2 = true
+  validC : isValidMat ncols2 1 cCol = true
+  validSq : isValidMat nrows3 1 sqCol = true
+  validLam : isValidMat 1 nrows3 lamRow = true
+  c_is_cocycle : isZeroMat nrows3 (mulOptMod p d2 cCol) = true
+  sq_is_gerstenhaber : checkSqCol p d cCol sqCol = true
+  lam_annihilates_im : isZeroMat 1 (mulOptMod p lamRow d2) = true
+  pairing_nonzero : matGet (mulOptMod p lamRow sqCol) 0 0 ≠ 0
 
 -- ============================================================================
 -- Combinatorial Non-Equivalence Theorem (Zero-Dep Pure Kernel Proof)
@@ -1080,6 +1188,52 @@ def generate_phase3_showcase_project(project_dir: Path) -> dict[str, object]:
     all_theorems.extend(k4_thms)
     modules.append("K4Char3Cert")
 
+    # v0.3.0 Auto-Refutation 1: K_2 QCent != Comm over F_2 (6 != 4)
+    k2_t = complete_graph(2).tensor
+    q_nc, q_rows = operator_linear_system(k2_t, "QCent")
+    c_nc, c_rows = operator_linear_system(k2_t, "Comm")
+    r1_code, r1_thms = emit_mod_p_nullity_diff_cert(
+        q_rows, q_nc, c_rows, c_nc, 2,
+        label1="qcent", label2="comm", module_name="RefuteK2QCentNeComm", standalone=False,
+    )
+    (lib_dir / "RefuteK2QCentNeComm.lean").write_text(r1_code, encoding="utf-8", newline="\n")
+    all_theorems.extend(r1_thms)
+    modules.append("RefuteK2QCentNeComm")
+
+    # v0.3.0 Auto-Refutation 2: Vergne filiform Q_6 obstructed deformation over Z
+    q6 = vergne_filiform(6)
+    obs_z = find_obstructed_cocycle(q6, p=None)
+    assert obs_z["obstructed"]
+    r2_code, r2_thms = emit_gerstenhaber_obstruction_cert(
+        q6, obs_z["c_vec"], p=None, module_name="RefuteQ6ObsZ", standalone=False  # type: ignore[arg-type]
+    )
+    (lib_dir / "RefuteQ6ObsZ.lean").write_text(r2_code, encoding="utf-8", newline="\n")
+    all_theorems.extend(r2_thms)
+    modules.append("RefuteQ6ObsZ")
+
+    # v0.3.0 Auto-Refutation 3: Vergne filiform Q_6 obstructed deformation over F_2
+    obs_f2 = find_obstructed_cocycle(q6, p=2)
+    assert obs_f2["obstructed"]
+    r3_code, r3_thms = emit_gerstenhaber_obstruction_cert(
+        q6, obs_f2["c_vec"], p=2, module_name="RefuteQ6ObsF2", standalone=False  # type: ignore[arg-type]
+    )
+    (lib_dir / "RefuteQ6ObsF2.lean").write_text(r3_code, encoding="utf-8", newline="\n")
+    all_theorems.extend(r3_thms)
+    modules.append("RefuteQ6ObsF2")
+
+    # v0.3.0 Auto-Refutation 4: 3-step free nilpotent F_{2,3} exact char-5 H^2 torsion (dim 9 -> 11)
+    f23 = free_nilpotent_2_3()
+    h2_f23 = ce_adjoint_cohomology(f23, 2, with_snf=True)
+    d2_f23_rows, _, d2_f23_ncols = ce_adjoint_coboundary_matrix(f23, 2)
+    f23_null_q = d2_f23_ncols - len(h2_f23["snf_d_cur"])  # type: ignore[arg-type]
+    r4_code, r4_thms = emit_mod_p_nullity_ne_target_cert(
+        d2_f23_rows, d2_f23_ncols, 5, f23_null_q,
+        label="d2_f23", module_name="RefuteF23Char5H2", standalone=False,
+    )
+    (lib_dir / "RefuteF23Char5H2.lean").write_text(r4_code, encoding="utf-8", newline="\n")
+    all_theorems.extend(r4_thms)
+    modules.append("RefuteF23Char5H2")
+
     # Root module + axiom-audit script
     root_imports = "\n".join(
         ["import NilplieCert.Prelude", *(f"import NilplieCert.{m}" for m in modules)]
@@ -1097,10 +1251,10 @@ def generate_phase3_showcase_project(project_dir: Path) -> dict[str, object]:
         "\n".join(axiom_lines) + "\n", encoding="utf-8", newline="\n"
     )
 
-    scope_audit = """# Formalization Scope Audit — `NilplieCert` (Zero-Dependency Lean 4.36.0)
+    scope_audit = f"""# Formalization Scope Audit — `NilplieCert` (Zero-Dependency Lean 4.36.0)
 
-This document states the exact verification boundary of `NilplieCert` (93 kernel-checked
-theorems across 6 modules, zero external dependencies, zero `sorry`, zero `native_decide`,
+This document states the exact verification boundary of `NilplieCert` ({len(all_theorems) + 1} kernel-checked
+theorems across {len(modules) + 1} modules, zero external dependencies, zero `sorry`, zero `native_decide`,
 strictly within Lean 4's 3-axiom allowlist `propext`, `Classical.choice`, `Quot.sound`,
 replayed via `leanchecker --fresh NilplieCert`).
 
@@ -1111,9 +1265,11 @@ replayed via `leanchecker --fresh NilplieCert`).
 | **Sparse Matrix Well-Formedness** | `isValidMat m n A` | `BTree SparseRow` has exact BST keys `0..m-1` and strictly increasing column indices `< n` with nonzero entries. |
 | **Track 1A (Full-Row-Rank Trivial SNF)** | `TrivialSNFRightInvCert m n M R` | Exact integer matrix identity `sparseMul M R = I_m` over Z on the exported matrix `M`. |
 | **Track 1B (Rank-r Trivial SNF Factorization)** | `TrivialSNFFactorizationCert m n r M P Lp Q Rq` | Exact integer matrix identities `P * Q = M`, `L_P * P = I_r`, and `Q * R_Q = I_r` over Z. |
-| **Track 1C (Exact Mod-p Matrix Rank)** | `ModPRankCert` | Exact submatrix extraction (`isSubmatrixMod`) with strictly distinct in-bounds index lists (`allDistinctLt`), invertible `r x r` submatrix mod `p` (`subM * subInv = I_r`, `isValidMat r r subInv`), and `(m - r)` independent left-kernel rows annihilating `M` mod `p` (`K * M = 0`, `Ksub * KsubInv = I_{m-r}`, `isValidMat (m-r) (m-r) KsubInv`). |
+| **Track 1C (Exact Mod-p Matrix Rank)** | `ModPRankCert` | Exact submatrix extraction (`isSubmatrixMod`) with strictly distinct in-bounds index lists (`allDistinctLt`), invertible `r x r` submatrix mod `p` (`subM * subInv = I_r`, `isValidMat r r subInv`), and `(m - r)` independent left-kernel rows annihilating `M` mod `p` (`K * M = 0`, `Ksub * KsubInv = I_{{m-r}}`, `isValidMat (m-r) (m-r) KsubInv`). |
 | **Mod-2 Slice Linear Combinations & Non-Equivalence** | `isComb2Mod`, `not_rank_preserving_bijection_of_count_ne` | Verifies every slice combination `c0*S0 + c1*S1 mod 2` matches the exported slice matrix `C` and proves (via zero-dep `List.Nodup` pigeonhole) that unequal counts at target rank (`1 != 2`) rule out any rank-preserving bijection of `Fin 4`. |
-| **Track 2 (Extended SNF Unimodular Certificate)** | `ExtendedSNFCert m n r ds M U Uinv V Vinv` | Verifies `U * Uinv = I_m`, `Uinv * U = I_m`, `V * Vinv = I_n`, `Vinv * V = I_n`, `isSNFDiagonal r ds` (`d_i > 0` and `d_i | d_{i+1}`), and `U * M * V = diag(ds)` over Z, plus exact `torsionCount p ds`, `nullityQ`, `nullityModP`, and `rankModP`. |
+| **Track 2 (Extended SNF Unimodular Certificate)** | `ExtendedSNFCert m n r ds M U Uinv V Vinv` | Verifies `U * Uinv = I_m`, `Uinv * U = I_m`, `V * Vinv = I_n`, `Vinv * V = I_n`, `isSNFDiagonal r ds` (`d_i > 0` and `d_i | d_{{i+1}}`), and `U * M * V = diag(ds)` over Z, plus exact `torsionCount p ds`, `nullityQ`, `nullityModP`, and `rankModP`. |
+| **Auto-Refutation: Nullity Separation** | `ModPNullityDiffCert`, `ModPNullityNeTargetCert` | Certifies exact mod-p nullities of exported operator/coboundary linear systems via `ModPRankCert` and proves `n1 - r1 != n2 - r2` (or `n - r != target`). |
+| **Auto-Refutation: Gerstenhaber Obstruction** | `GerstenhaberObstructionCert` | Over Z (`p = 0`) or F_p (`p >= 2`), verifies `d^2 * c = 0`, **computes and verifies `sq = Sq(c)` directly from `c` inside the Lean 4 kernel** (`checkSqCol`), checks `lam^T * d^2 = 0`, and proves `lam^T * Sq(c) != 0`. |
 
 ## 2. Explicit Scope Boundary (Outside the Lean Kernel)
 
@@ -1121,9 +1277,9 @@ Consistent with Paper 4's formalization boundary table, the following two bridge
 **outside** `NilplieCert` and are verified by exact Python/FLINT computation and independent
 pure-Python replay (`nilplie` pytest suite + Necropotence dual-binary verifier):
 
-1. **Matrix Assembly Bridge:** Linking the exported `BTree SparseRow` matrices `M` back to the
-   abstract algebraic definitions of the 3-Lie hypergraph bracket tensor, its Lambda^3 Z-saturation
-   twist `L_H(d)`, and the Chevalley-Eilenberg coboundary `d^2_{-2}` of `n_{K_n}`.
+1. **Matrix Assembly Bridge:** Linking the exported `BTree SparseRow` matrices `M` / `d^2` back to
+   the abstract algebraic definitions of the 3-Lie hypergraph bracket tensor, its Lambda^3 Z-saturation
+   twist `L_H(d)`, operator systems (`QCent`, `Comm`), and the Chevalley-Eilenberg coboundaries `d^2`.
 2. **Abstract Module / SNF Classification Bridge:** Proving abstractly in Lean (e.g., via Mathlib
    PID structure theory in Phase 4 `MathlibBridge`) that `sparseMul` agrees with dense matrix
    multiplication on `Fin m -> Fin n -> Int`, that `TrivialSNFFactorizationCert` /
@@ -1146,3 +1302,344 @@ lake env leanchecker --fresh NilplieCert
         "theorem_count": len(all_theorems) + 1,
         "h54_torsion_quad": list(quad54),
     }
+
+
+# ============================================================================
+# v0.3.0 Auto-Refutation Certificate Emitters & Live Lean 4 Verifier
+# ============================================================================
+
+
+def _fmt_sparse_row_dict(row: dict[int, int]) -> str:
+    items = [f"({j}, {_fmt_int_lean(int(v))})" for j, v in sorted(row.items()) if int(v) != 0]
+    return "[" + ", ".join(items) + "]"
+
+
+def _fmt_btree_sparse_dicts(
+    rows: Sequence[dict[int, int]], lo: int = 0, hi: int | None = None
+) -> str:
+    if hi is None:
+        hi = len(rows)
+    if lo >= hi:
+        return ".empty"
+    mid = (lo + hi) // 2
+    left = _fmt_btree_sparse_dicts(rows, lo, mid)
+    right = _fmt_btree_sparse_dicts(rows, mid + 1, hi)
+    return f"(.node {mid} {_fmt_sparse_row_dict(rows[mid])} {left} {right})"
+
+
+def _sparse_rows_to_dense(rows: Sequence[dict[int, int]], ncols: int, p: int | None = None) -> list[list[int]]:
+    out: list[list[int]] = []
+    for rd in rows:
+        dense = [0] * ncols
+        for c, v in rd.items():
+            iv = int(v) % p if p is not None else int(v)
+            if iv:
+                dense[c] = iv
+        if any(dense):
+            out.append(dense)
+    return out
+
+
+def _emit_mod_p_rank_block(
+    prefix: str,
+    mat: Sequence[Sequence[int]],
+    ncols: int,
+    p: int,
+) -> tuple[str, str, int, int, int, str]:
+    """Emit definitions and a `ModPRankCert` theorem for `mat` (m x ncols) over F_p.
+
+    Returns `(lean_code, thm_name, m, ncols, rank, cert_args_str)`.
+    """
+    m = len(mat)
+    cert = mod_p_rank_certificate(mat, p)
+    r = int(cert["rank"])
+    piv_r = list(cert["pivot_rows"])
+    piv_c = list(cert["pivot_cols"])
+    piv_inv = list(cert["pivot_inv"])
+    ker = list(cert["left_kernel"])
+    ker_c = list(cert["kernel_cols"])
+    ker_inv = list(cert["kernel_sub_inv"])
+    sub_m = [[int(mat[i][j]) % p for j in piv_c] for i in piv_r]
+    k_sub = [[int(ker[i][j]) % p for j in ker_c] for i in range(m - r)]
+
+    args_str = (
+        f"{prefix}_M {prefix}_sub {prefix}_subInv "
+        f"{prefix}_K {prefix}_Ksub {prefix}_KsubInv "
+        f"{_fmt_nat_list(piv_r)} {_fmt_nat_list(piv_c)} {_fmt_nat_list(ker_c)}"
+    )
+    thm = f"{prefix}_rank_cert"
+    lines = [
+        f"def {prefix}_M : SparseMat := {_fmt_btree(mat)}",
+        f"def {prefix}_sub : SparseMat := {_fmt_btree(sub_m)}",
+        f"def {prefix}_subInv : SparseMat := {_fmt_btree(piv_inv)}",
+        f"def {prefix}_K : SparseMat := {_fmt_btree(ker)}",
+        f"def {prefix}_Ksub : SparseMat := {_fmt_btree(k_sub)}",
+        f"def {prefix}_KsubInv : SparseMat := {_fmt_btree(ker_inv)}",
+        f"theorem {thm} : ModPRankCert {p} {m} {ncols} {r} {args_str} where",
+        "  p_ge_two := by decide",
+        "  validM := by rfl",
+        "  pivRows_ok := ⟨by rfl, by rfl⟩",
+        "  pivCols_ok := ⟨by rfl, by rfl⟩",
+        "  subM_linked := by rfl",
+        "  validSubInv := by rfl",
+        "  lower_bound := by rfl",
+        "  validK := by rfl",
+        "  upper_annihilates := by rfl",
+        "  kerCols_ok := ⟨by rfl, by rfl⟩",
+        "  Ksub_linked := by rfl",
+        "  validKsubInv := by rfl",
+        "  upper_indep := by rfl",
+    ]
+    return "\n".join(lines), thm, m, ncols, r, args_str
+
+
+def emit_mod_p_nullity_diff_cert(
+    rows1: Sequence[dict[int, int]],
+    ncols1: int,
+    rows2: Sequence[dict[int, int]],
+    ncols2: int,
+    p: int,
+    *,
+    label1: str = "lhs",
+    label2: str = "rhs",
+    module_name: str = "NullityDiffRefutation",
+    standalone: bool = True,
+) -> tuple[str, list[str]]:
+    """Emit a pure-kernel Lean 4 `ModPNullityDiffCert` refuting `nullity(M1) = nullity(M2)` over F_p."""
+    mat1 = _sparse_rows_to_dense(rows1, ncols1, p=p)
+    mat2 = _sparse_rows_to_dense(rows2, ncols2, p=p)
+    p1 = _sanitize_lean_ident(label1)
+    p2 = _sanitize_lean_ident(label2)
+    b1, t1, m1, n1, r1, args1 = _emit_mod_p_rank_block(p1, mat1, ncols1, p)
+    b2, t2, m2, n2, r2, args2 = _emit_mod_p_rank_block(p2, mat2, ncols2, p)
+    if (n1 - r1) == (n2 - r2):
+        raise ValueError(
+            f"Cannot emit refutation: both nullities equal {n1 - r1} over F_{p}."
+        )
+
+    ns = _sanitize_lean_ident(module_name)
+    header = (
+        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        if standalone
+        else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+    )
+    main_thm = "refutation_nullity_diff"
+    main_blk = "\n".join(
+        [
+            f"theorem {main_thm} : ModPNullityDiffCert {p} {m1} {n1} {r1} {m2} {n2} {r2} {args1} {args2} where",
+            f"  rank1 := {t1}",
+            f"  rank2 := {t2}",
+            "  nullity_ne := by decide",
+        ]
+    )
+    code = f"{header}\n{b1}\n\n{b2}\n\n{main_blk}\n\nend NilplieCert.{ns}\n"
+    theorems = [f"NilplieCert.{ns}.{t1}", f"NilplieCert.{ns}.{t2}", f"NilplieCert.{ns}.{main_thm}"]
+    return code, theorems
+
+
+def emit_mod_p_nullity_ne_target_cert(
+    rows: Sequence[dict[int, int]],
+    ncols: int,
+    p: int,
+    target_nullity: int,
+    *,
+    label: str = "sys",
+    module_name: str = "NullityRefutation",
+    standalone: bool = True,
+) -> tuple[str, list[str]]:
+    """Emit a pure-kernel Lean 4 `ModPNullityNeTargetCert` refuting `nullity(M) = target_nullity` over F_p."""
+    mat = _sparse_rows_to_dense(rows, ncols, p=p)
+    pref = _sanitize_lean_ident(label)
+    b1, t1, m, n, r, args1 = _emit_mod_p_rank_block(pref, mat, ncols, p)
+    if (n - r) == target_nullity:
+        raise ValueError(
+            f"Cannot emit refutation: nullity equals claimed target {target_nullity} over F_{p}."
+        )
+
+    ns = _sanitize_lean_ident(module_name)
+    header = (
+        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        if standalone
+        else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+    )
+    main_thm = "refutation_nullity_ne_target"
+    main_blk = "\n".join(
+        [
+            f"theorem {main_thm} : ModPNullityNeTargetCert {p} {m} {n} {r} {target_nullity} {args1} where",
+            f"  rankCert := {t1}",
+            "  nullity_ne := by decide",
+        ]
+    )
+    code = f"{header}\n{b1}\n\n{main_blk}\n\nend NilplieCert.{ns}\n"
+    theorems = [f"NilplieCert.{ns}.{t1}", f"NilplieCert.{ns}.{main_thm}"]
+    return code, theorems
+
+
+def emit_gerstenhaber_obstruction_cert(
+    tensor: IntegralStructureTensor,
+    c_vec: Sequence[int],
+    *,
+    p: int | None = None,
+    module_name: str = "ObstructionRefutation",
+    standalone: bool = True,
+) -> tuple[str, list[str]]:
+    """Emit a pure-kernel Lean 4 `GerstenhaberObstructionCert` proving `[Sq(c)] != 0` in H^3_CE(g, g)
+    over Z (`p=None`, encoded as `p = 0`) or F_p (`p >= 2`), verifying:
+      1. `d^2(c) = 0` (c is a 2-cocycle),
+      2. `sq = Sq(c)` computed directly from `c` inside the Lean 4 kernel,
+      3. `lam^T * d^2 = 0` (lam annihilates all 3-coboundaries),
+      4. `lam^T * Sq(c) != 0`.
+    """
+    w = check_obstruction_witness(tensor, c_vec, p=p)
+    if not w["obstructed"]:
+        raise ValueError("Provided 2-cocycle c_vec is NOT obstructed (cannot emit obstruction cert).")
+    d2_rows_raw, nrows3, ncols2 = ce_adjoint_coboundary_matrix(tensor, 2)
+    p_lean = 0 if p is None else int(p)
+
+    # Normalize entries mod p when working over F_p so sparse rows match Lean's Euclidean mod
+    if p is not None:
+        d2_rows = [{col: val % p for col, val in rd.items() if val % p != 0} for rd in d2_rows_raw]
+        c_norm = [int(x) % p for x in c_vec]
+        sq_norm = [int(x) % p for x in w["sq_vec"]]  # type: ignore[union-attr]
+        lam_norm = [int(x) % p for x in w["dual_lambda"]]  # type: ignore[union-attr]
+    else:
+        d2_rows = [{col: int(val) for col, val in rd.items() if int(val) != 0} for rd in d2_rows_raw]
+        c_norm = [int(x) for x in c_vec]
+        sq_norm = [int(x) for x in w["sq_vec"]]  # type: ignore[union-attr]
+        lam_norm = [int(x) for x in w["dual_lambda"]]  # type: ignore[union-attr]
+
+    c_col_dicts = [{0: v} if v != 0 else {} for v in c_norm]
+    sq_col_dicts = [{0: v} if v != 0 else {} for v in sq_norm]
+    lam_row_dicts = [{j: v for j, v in enumerate(lam_norm) if v != 0}]
+
+    ns = _sanitize_lean_ident(module_name)
+    header = (
+        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        if standalone
+        else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+    )
+    main_thm = "refutation_obstructed_deformation"
+    p_proof = "Or.inl rfl" if p_lean == 0 else "Or.inr (by decide)"
+    body = "\n".join(
+        [
+            f"def obs_d2 : SparseMat := {_fmt_btree_sparse_dicts(d2_rows)}",
+            f"def obs_c : SparseMat := {_fmt_btree_sparse_dicts(c_col_dicts)}",
+            f"def obs_sq : SparseMat := {_fmt_btree_sparse_dicts(sq_col_dicts)}",
+            f"def obs_lam : SparseMat := {_fmt_btree_sparse_dicts(lam_row_dicts)}",
+            f"theorem {main_thm} : GerstenhaberObstructionCert {p_lean} {tensor.dim} {nrows3} {ncols2} obs_d2 obs_c obs_sq obs_lam where",
+            f"  p_valid := {p_proof}",
+            "  validD2 := by rfl",
+            "  validC := by rfl",
+            "  validSq := by rfl",
+            "  validLam := by rfl",
+            "  c_is_cocycle := by rfl",
+            "  sq_is_gerstenhaber := by rfl",
+            "  lam_annihilates_im := by rfl",
+            "  pairing_nonzero := by decide",
+        ]
+    )
+    code = f"{header}\n{body}\n\nend NilplieCert.{ns}\n"
+    return code, [f"NilplieCert.{ns}.{main_thm}"]
+
+
+def verify_lean_cert_code(
+    lean_code: str,
+    theorems: Sequence[str],
+    *,
+    work_dir: Path | None = None,
+    module_name: str = "RefutationCert",
+) -> dict[str, object]:
+    """Build and independently verify a standalone Lean 4 certificate via:
+      1. Static guard: zero occurrences of `native_decide` or `sorry`.
+      2. `lake build` (zero-dependency Lake project, Lean 4.36.0).
+      3. `lake env lean VerifyAxioms.lean` (strict 3-axiom allowlist check).
+      4. `lake env leanchecker --fresh <module_name>` (independent kernel replay).
+    """
+    t0 = time.perf_counter_ns()
+    if "native_decide" in lean_code:
+        raise ValueError("Forbidden token `native_decide` detected in generated Lean certificate.")
+    if "sorry" in lean_code:
+        raise ValueError("Forbidden token `sorry` detected in generated Lean certificate.")
+
+    mod = _sanitize_lean_ident(module_name)
+    tmp_ctx = tempfile.TemporaryDirectory(prefix="nilplie_lean_") if work_dir is None else None
+    proj_dir = Path(tmp_ctx.name) if tmp_ctx is not None else Path(work_dir)  # type: ignore[arg-type]
+    proj_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        (proj_dir / "lean-toolchain").write_text(LEAN_TOOLCHAIN, encoding="utf-8", newline="\n")
+        (proj_dir / "lakefile.toml").write_text(
+            f'name = "{mod}"\n'
+            'version = "0.1.0"\n'
+            f'defaultTargets = ["{mod}"]\n\n'
+            "[[lean_lib]]\n"
+            f'name = "{mod}"\n',
+            encoding="utf-8",
+            newline="\n",
+        )
+        (proj_dir / f"{mod}.lean").write_text(lean_code, encoding="utf-8", newline="\n")
+        ax_lines = [f"import {mod}", "", *(f"#print axioms {t}" for t in theorems)]
+        (proj_dir / "VerifyAxioms.lean").write_text(
+            "\n".join(ax_lines) + "\n", encoding="utf-8", newline="\n"
+        )
+
+        r_build = subprocess.run(
+            ["lake", "build"],
+            cwd=proj_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if r_build.returncode != 0:
+            raise RuntimeError(
+                f"`lake build` failed (rc={r_build.returncode}):\n{r_build.stdout}\n{r_build.stderr}"
+            )
+
+        r_ax = subprocess.run(
+            ["lake", "env", "lean", "VerifyAxioms.lean"],
+            cwd=proj_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if r_ax.returncode != 0:
+            raise RuntimeError(
+                f"`VerifyAxioms.lean` failed (rc={r_ax.returncode}):\n{r_ax.stdout}\n{r_ax.stderr}"
+            )
+
+        axioms_found: set[str] = set()
+        for line in r_ax.stdout.splitlines():
+            m = re.search(r"depends on axioms:\s*\[([^\]]*)\]", line)
+            if m:
+                for tok in m.group(1).split(","):
+                    ax = tok.strip()
+                    if ax:
+                        axioms_found.add(ax)
+        disallowed = sorted(axioms_found - ALLOWED_LEAN_AXIOMS)
+        if disallowed:
+            raise RuntimeError(f"Disallowed axioms detected: {disallowed} (all: {sorted(axioms_found)})")
+
+        r_chk = subprocess.run(
+            ["lake", "env", "leanchecker", "--fresh", mod],
+            cwd=proj_dir,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if r_chk.returncode != 0:
+            raise RuntimeError(
+                f"`leanchecker --fresh {mod}` failed (rc={r_chk.returncode}):\n{r_chk.stdout}\n{r_chk.stderr}"
+            )
+
+        elapsed_ms = int((time.perf_counter_ns() - t0) // 1_000_000)
+        return {
+            "ok": True,
+            "module_name": mod,
+            "theorems_verified": list(theorems),
+            "axioms_used": sorted(axioms_found),
+            "leanchecker_fresh_ok": True,
+            "elapsed_ms": elapsed_ms,
+            "project_dir": str(proj_dir) if work_dir is not None else None,
+        }
+    finally:
+        if tmp_ctx is not None:
+            tmp_ctx.cleanup()
