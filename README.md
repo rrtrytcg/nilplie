@@ -1,7 +1,7 @@
 # `nilplie` — Exact Integral Tensor & Deformation Engine, Complete Censuses, and Zero-Dep Lean 4 Auto-Refutation Compiler
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25403231.svg)](https://doi.org/10.5281/zenodo.25403231)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25403934.svg)](https://doi.org/10.5281/zenodo.25403934)
 ![Version](https://img.shields.io/badge/version-v0.3.0-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
@@ -63,7 +63,7 @@ nilplie-census --output-dir ./v030_census_repro --skip-n8 --k3-twist-max-edges 6
 
 ## Citation
 
-Permanent Zenodo Concept DOI (always resolves to the latest version): **[`10.5281/zenodo.25403231`](https://doi.org/10.5281/zenodo.25403231)** (v0.2.0 archived at [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)).
+Permanent Zenodo archive (`v0.3.0`): **DOI [`10.5281/zenodo.25403934`](https://doi.org/10.5281/zenodo.25403934)** ([Zenodo record](https://zenodo.org/records/25403934)); Concept DOI (all versions): **[`10.5281/zenodo.25403231`](https://doi.org/10.5281/zenodo.25403231)** (`v0.2.0` at [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)).
 
 ```bibtex
 @software{menet2026nilplie,
@@ -73,8 +73,8 @@ Permanent Zenodo Concept DOI (always resolves to the latest version): **[`10.528
   year         = 2026,
   publisher    = {Zenodo},
   version      = {0.3.0},
-  doi          = {10.5281/zenodo.25403231},
-  url          = {https://doi.org/10.5281/zenodo.25403231}
+  doi          = {10.5281/zenodo.25403934},
+  url          = {https://doi.org/10.5281/zenodo.25403934}
 }
 ```
 
