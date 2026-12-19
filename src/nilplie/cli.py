@@ -21,7 +21,8 @@ from nilplie.certificates import (
     emit_hypergraph_cert_standalone,
     generate_phase3_showcase_project,
 )
-from nilplie.sniper import snipe_conjecture
+from nilplie.families import SUPPORTED_FAMILIES
+from nilplie.sniper import snipe_conjecture, snipe_family
 
 
 def _parse_int_tuple(raw: str, expected_len: int) -> tuple[int, ...]:
@@ -63,7 +64,30 @@ def main(argv: list[str] | None = None) -> int:
         "--domain",
         choices=("graphs", "hypergraphs", "algebras"),
         default="graphs",
-        help="Search domain (default: graphs).",
+        help="Search domain (default: graphs; ignored when --family is set).",
+    )
+    snipe_p.add_argument(
+        "--family",
+        choices=SUPPORTED_FAMILIES,
+        default=None,
+        help="Parametric symbolic dimension family to sweep lexicographically in (n, k, p).",
+    )
+    snipe_p.add_argument(
+        "--arities",
+        type=str,
+        default="2,3,4",
+        help="Comma-separated arities k to sweep for --family (default: 2,3,4).",
+    )
+    snipe_p.add_argument(
+        "--all-arities",
+        action="store_true",
+        help="With --family, collect the minimal counterexample for every arity in --arities.",
+    )
+    snipe_p.add_argument(
+        "--bundle-dir",
+        type=Path,
+        default=None,
+        help="With --family, emit a standalone REFUTATION_BUNDLE/ (witness.json, reproduce_standalone.py, .lean, VERIFY.log).",
     )
     claim_grp = snipe_p.add_mutually_exclusive_group(required=True)
     claim_grp.add_argument(
@@ -150,21 +174,39 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "snipe":
-        claim = "custom" if args.expr is not None else args.claim
-        res = snipe_conjecture(
-            claim,
-            domain=args.domain,
-            expr=args.expr,
-            min_n=args.min_n,
-            max_n=args.max_n,
-            max_edges=args.max_edges,
-            primes=_parse_int_list(args.primes),
-            algebra_files=args.algebra_file,
-            module_name=args.module_name,
-            out_lean=args.out,
-            verify_lean=args.verify_lean,
-            verify_dir=args.verify_dir,
-        )
+        if args.family is not None:
+            if args.expr is not None:
+                parser.error("--expr cannot be combined with --family; pass --claim instead.")
+            res = snipe_family(
+                args.family,
+                args.claim,
+                min_n=args.min_n,
+                max_n=args.max_n,
+                arities=_parse_int_list(args.arities),
+                primes=_parse_int_list(args.primes),
+                all_arities=args.all_arities,
+                module_name=args.module_name,
+                out_lean=args.out,
+                bundle_dir=args.bundle_dir,
+                verify_lean=args.verify_lean,
+                verify_dir=args.verify_dir,
+            )
+        else:
+            claim = "custom" if args.expr is not None else args.claim
+            res = snipe_conjecture(
+                claim,
+                domain=args.domain,
+                expr=args.expr,
+                min_n=args.min_n,
+                max_n=args.max_n,
+                max_edges=args.max_edges,
+                primes=_parse_int_list(args.primes),
+                algebra_files=args.algebra_file,
+                module_name=args.module_name,
+                out_lean=args.out,
+                verify_lean=args.verify_lean,
+                verify_dir=args.verify_dir,
+            )
         # Strip raw lean_code from JSON stdout so terminal output stays readable
         summary = {k: v for k, v in res.items() if k != "lean_code"}
         if "lean_code" in res:
