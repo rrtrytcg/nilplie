@@ -1,0 +1,25 @@
+{
+  "title": "nilplie v0.2.0: Exact Integral Tensor Core, |V|<=8 & k=3 Hypergraph Censuses, GAP/Magma/Sage Bundles, Necropotence v0.1.5, and Pure-Kernel Zero-Dep Lean 4 Certificates",
+  "upload_type": "software",
+  "version": "0.2.0",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Menet, Julien",
+      "affiliation": "Independent researcher, Singapore"
+    }
+  ],
+  "keywords": [
+    "Lie algebras",
+    "k-Lie algebras",
+    "Dani-Mainkar graph Lie algebras",
+    "3-uniform hypergraphs",
+    "Smith Normal Form",
+    "Chevalley-Eilenberg cohomology",
+    "Leibniz cohomology",
+    "python-flint",
+    "Lean 4",
+    "exact arithmetic"
+  ],
+  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library for nilpotent Lie, Leibniz, and k-Lie / k-uniform hypergraph algebras, paired with: (1) complete Parquet/CSV/JSONL censuses across all 208 graphs |V|<=6, all 1,044 graphs |V|=7 (verifying Paper 4 Conjecture 5.1 on 856/856 non-threshold graphs), all 12,346 graphs |V|=8, and 117 3-uniform hypergraphs (3<=n<=6) including all four 1|3 and three balanced 2|2 flattening cuts; (2) 42 ready-to-load GAP, Magma, and SageMath witness files; (3) the Necropotence v0.1.5 dual-binary Meshugah falsification engine and bundled validator; and (4) 93 pure-kernel zero-dependency Lean 4.36.0 certificate theorems verified via lake build and leanchecker --fresh with zero sorry, zero native_decide, and strict 3-axiom compliance."
+}

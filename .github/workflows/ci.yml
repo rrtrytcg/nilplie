@@ -1,0 +1,73 @@
+name: Verify nilplie (Python/FLINT, Meshugah Replay & Lean 4.36.0)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  python-and-meshugah:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install nilplie with dev dependencies
+        run: pip install -e ".[dev]"
+      - name: Lint with ruff
+        run: ruff check src tests
+      - name: Audit zero-float discipline across src/nilplie
+        run: |
+          python -c '
+          import ast, pathlib
+          root = pathlib.Path("src/nilplie")
+          bad = [
+              (str(p), n.lineno)
+              for p in sorted(root.rglob("*.py"))
+              for n in ast.walk(ast.parse(p.read_text(encoding="utf-8")))
+              if (isinstance(n, ast.Constant) and isinstance(n.value, float))
+              or (isinstance(n, ast.Name) and n.id == "float")
+              or (isinstance(n, (ast.Import, ast.ImportFrom)) and any((a.name if isinstance(n, ast.Import) else (n.module or "")).split(".")[0] in ("numpy", "scipy", "mpmath") for a in (n.names if isinstance(n, ast.Import) else [None])))
+          ]
+          assert not bad, bad
+          print("ZERO_FLOAT_AST_AUDIT: PASS")
+          '
+      - name: Run pytest suite
+        run: pytest -v
+      - name: Run Meshugah v0.1.5 validator mutant suite (51 checks)
+        working-directory: meshugah
+        run: python test_validator_mutants.py
+      - name: Run Necropotence Artifact 3 dual-binary benchmark
+        run: python -m nilplie.necropotence.benchmark --output-dir /tmp/necropotence_out
+
+  lean4-certificates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build zero-dep Lean 4 certificates, replay with leanchecker, and audit 3-axiom allowlist
+        working-directory: lean_certs
+        run: |
+          lake build
+          lake env leanchecker --fresh NilplieCert
+          python3 -c '
+          import pathlib, subprocess
+          for p in sorted(pathlib.Path(".").rglob("*.lean")):
+              txt = p.read_text(encoding="utf-8")
+              assert "native_decide" not in txt, p
+              assert "sorry" not in txt, p
+          proc = subprocess.run(["lake", "env", "lean", "VerifyAxioms.lean"], capture_output=True, text=True, check=True)
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          entries = proc.stdout.split("depends on axioms:")[1:]
+          assert len(entries) == 93, len(entries)
+          for e in entries:
+              inner = e.split("[", 1)[1].split("]", 1)[0]
+              used = {tok.strip() for tok in inner.split(",") if tok.strip()}
+              assert used <= allowed, used - allowed
+          print("LEAN_3AXIOM_AND_LEANCHECKER_AUDIT: PASS (93/93 theorems)")
+          '

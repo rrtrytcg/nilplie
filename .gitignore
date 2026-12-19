@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+lean_certs/.lake/
+lean_certs/lake-manifest.json
+.DS_Store
+Thumbs.db

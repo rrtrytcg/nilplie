@@ -1,0 +1,1151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://necropotence.local/schemas/meshugah-v0.1.5.json",
+  "title": "Necropotence / Meshugah v0.1.5 Audit Certificate",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "environment",
+    "ledger_extraction",
+    "mutation_testing",
+    "claims"
+  ],
+  "$defs": {
+    "field_spec": {
+      "type": "string",
+      "pattern": "^F[0-9]+$"
+    },
+    "predicate_name": {
+      "enum": [
+        "connected",
+        "no_true_twins",
+        "no_false_twins",
+        "no_twins",
+        "no_isolated",
+        "triangle_free",
+        "bipartite",
+        "tree"
+      ]
+    },
+    "reproducer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target",
+        "payload",
+        "output_sha256"
+      ],
+      "properties": {
+        "target": {
+          "enum": [
+            "attack",
+            "probe",
+            "refutation",
+            "mutant",
+            "verify",
+            "extract",
+            "lean_holds"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        },
+        "output_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "coverage",
+        "seed",
+        "sample_count",
+        "distribution",
+        "fields",
+        "vertex_mode",
+        "min_vertices",
+        "max_vertices",
+        "graph_predicates",
+        "filter_narrower_than_hypotheses"
+      ],
+      "properties": {
+        "coverage": {
+          "enum": [
+            "exhaustive",
+            "sampled"
+          ]
+        },
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sample_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "distribution": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/field_spec"
+          }
+        },
+        "vertex_mode": {
+          "enum": [
+            "exact",
+            "cumulative"
+          ]
+        },
+        "min_vertices": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_vertices": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "graph_predicates": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/predicate_name"
+          }
+        },
+        "filter_narrower_than_hypotheses": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "coverage": {
+                "const": "sampled"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "seed": {
+                "type": "integer"
+              },
+              "sample_count": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "distribution": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "coverage": {
+                "const": "exhaustive"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "seed": {
+                "type": "null"
+              },
+              "sample_count": {
+                "type": "null"
+              },
+              "distribution": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "witness": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "field",
+        "graph6",
+        "witness_type"
+      ],
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/field_spec"
+        },
+        "graph6": {
+          "type": "string",
+          "minLength": 1
+        },
+        "witness_type": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "independent_verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verifier_name",
+        "passed",
+        "reproducer"
+      ],
+      "properties": {
+        "verifier_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "reproducer": {
+          "$ref": "#/$defs/reproducer"
+        }
+      }
+    },
+    "hypothesis_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "value",
+        "lean_binder"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "graph_predicate",
+            "char_ne",
+            "vertex_bound",
+            "other"
+          ]
+        },
+        "value": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "lean_binder": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "graph_predicate"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/predicate_name"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "char_ne"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "vertex_bound"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "other"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "deletion_probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dropped",
+        "lean_binder",
+        "bounds",
+        "necessity",
+        "justification",
+        "witness",
+        "lean_fidelity",
+        "tactic",
+        "holds_proof_reproducer",
+        "reproducer",
+        "independent_verification"
+      ],
+      "properties": {
+        "dropped": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lean_binder": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bounds": {
+          "$ref": "#/$defs/bounds"
+        },
+        "necessity": {
+          "enum": [
+            "confirmed",
+            "survived_in_bound",
+            "not_applicable"
+          ]
+        },
+        "justification": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "witness": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/witness"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lean_fidelity": {
+          "enum": [
+            "refuted",
+            "holds",
+            "inconclusive",
+            null
+          ]
+        },
+        "tactic": {
+          "enum": [
+            "decide",
+            "native_decide",
+            null
+          ]
+        },
+        "holds_proof_reproducer": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/reproducer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reproducer": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/reproducer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "independent_verification": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/independent_verification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "necessity": {
+                "const": "confirmed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "witness": {
+                "$ref": "#/$defs/witness"
+              },
+              "reproducer": {
+                "$ref": "#/$defs/reproducer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "necessity": {
+                "const": "survived_in_bound"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "witness": {
+                "type": "null"
+              },
+              "lean_fidelity": {
+                "type": "null"
+              },
+              "tactic": {
+                "type": "null"
+              },
+              "holds_proof_reproducer": {
+                "type": "null"
+              },
+              "reproducer": {
+                "$ref": "#/$defs/reproducer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "necessity": {
+                "const": "not_applicable"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "justification": {
+                "type": "string",
+                "minLength": 1
+              },
+              "witness": {
+                "type": "null"
+              },
+              "lean_fidelity": {
+                "type": "null"
+              },
+              "tactic": {
+                "type": "null"
+              },
+              "holds_proof_reproducer": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "lean_fidelity": {
+                "const": "holds"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "tactic": {
+                "const": "decide"
+              },
+              "holds_proof_reproducer": {
+                "$ref": "#/$defs/reproducer"
+              },
+              "independent_verification": {
+                "$ref": "#/$defs/independent_verification"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "refutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "verbatim_quote",
+        "witness",
+        "reproducer",
+        "independent_verification"
+      ],
+      "properties": {
+        "verbatim_quote": {
+          "type": "string",
+          "minLength": 1
+        },
+        "witness": {
+          "$ref": "#/$defs/witness"
+        },
+        "reproducer": {
+          "$ref": "#/$defs/reproducer"
+        },
+        "independent_verification": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/independent_verification"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "formal_gate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kernels_passed",
+        "axioms",
+        "forbidden_attrs_scan"
+      ],
+      "properties": {
+        "kernels_passed": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "axioms": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "forbidden_attrs_scan": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "scope",
+            "checked",
+            "found"
+          ],
+          "properties": {
+            "scope": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "checked": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            },
+            "found": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": "necropotence.meshugah/v0.1.5"
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manuscript",
+        "os",
+        "python_version",
+        "finite_field_lib",
+        "verifier",
+        "lean_toolchain",
+        "mathlib_rev",
+        "checkers",
+        "engine"
+      ],
+      "properties": {
+        "manuscript": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "sha256_or_rev"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "sha256_or_rev": {
+              "type": "string",
+              "minLength": 7
+            }
+          }
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1
+        },
+        "python_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "finite_field_lib": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "engine": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "version",
+            "rev"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rev": {
+              "type": "string",
+              "minLength": 7
+            }
+          }
+        },
+        "verifier": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "library",
+            "version",
+            "rev"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "library": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "rev": {
+              "type": "string",
+              "minLength": 7
+            }
+          }
+        },
+        "lean_toolchain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mathlib_rev": {
+          "type": "string",
+          "minLength": 7
+        },
+        "checkers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lean4checker",
+            "nanoda"
+          ],
+          "properties": {
+            "lean4checker": {
+              "type": "object",
+              "required": [
+                "rev",
+                "role"
+              ],
+              "properties": {
+                "rev": {
+                  "type": "string",
+                  "minLength": 7
+                },
+                "role": {
+                  "type": "string"
+                }
+              }
+            },
+            "nanoda": {
+              "type": "object",
+              "required": [
+                "rev",
+                "role"
+              ],
+              "properties": {
+                "rev": {
+                  "type": "string",
+                  "minLength": 7
+                },
+                "role": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ledger_extraction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "extracted_count",
+        "reproducer"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "extracted_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "reproducer": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/reproducer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "mutation_testing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mutants"
+      ],
+      "properties": {
+        "mutants": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mutant_id",
+              "target_kind",
+              "target_ref",
+              "description",
+              "outcome",
+              "justification",
+              "reproducer"
+            ],
+            "properties": {
+              "mutant_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target_kind": {
+                "enum": [
+                  "claim",
+                  "script",
+                  "engine"
+                ]
+              },
+              "target_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outcome": {
+                "enum": [
+                  "killed",
+                  "equivalent",
+                  "insensitive"
+                ]
+              },
+              "justification": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reproducer": {
+                "$ref": "#/$defs/reproducer"
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "outcome": {
+                      "const": "equivalent"
+                    }
+                  }
+                },
+                "then": {
+                  "properties": {
+                    "justification": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "claims": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "kind",
+          "attack",
+          "establishment",
+          "citation_verified",
+          "depends_on",
+          "hypothesis_map_complete",
+          "hypothesis_map_rationale",
+          "hypothesis_map",
+          "deletion_probes"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "headline",
+              "lemma",
+              "bridge_lemma"
+            ]
+          },
+          "attack": {
+            "enum": [
+              "refuted",
+              "candidate_refutation",
+              "survived_in_bound",
+              "out_of_scope",
+              "untested"
+            ]
+          },
+          "establishment": {
+            "enum": [
+              "lean_certified",
+              "prose_audited",
+              "cited",
+              "could_not_verify",
+              "none"
+            ]
+          },
+          "citation_verified": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "depends_on": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "bounds": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/bounds"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "attack_reproducer": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/reproducer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refutation": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/refutation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "non_vacuity": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "passed",
+              "satisfies_all_lean_binders",
+              "positive_witness"
+            ],
+            "properties": {
+              "passed": {
+                "type": "boolean"
+              },
+              "satisfies_all_lean_binders": {
+                "type": "boolean"
+              },
+              "positive_witness": {
+                "type": "object",
+                "required": [
+                  "field",
+                  "graph6"
+                ],
+                "properties": {
+                  "field": {
+                    "$ref": "#/$defs/field_spec"
+                  },
+                  "graph6": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          },
+          "hypothesis_map_complete": {
+            "type": "boolean"
+          },
+          "hypothesis_map_rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "hypothesis_map": {
+            "type": "object",
+            "additionalProperties": {
+              "$ref": "#/$defs/hypothesis_entry"
+            }
+          },
+          "bridge_row": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deletion_probes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/deletion_probe"
+            }
+          },
+          "formal_gate": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/formal_gate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "attack": {
+                  "const": "refuted"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "refutation"
+              ],
+              "properties": {
+                "refutation": {
+                  "allOf": [
+                    {
+                      "$ref": "#/$defs/refutation"
+                    },
+                    {
+                      "properties": {
+                        "independent_verification": {
+                          "$ref": "#/$defs/independent_verification"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "attack": {
+                  "const": "candidate_refutation"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "refutation"
+              ],
+              "properties": {
+                "refutation": {
+                  "$ref": "#/$defs/refutation"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "attack": {
+                  "const": "survived_in_bound"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "bounds",
+                "attack_reproducer"
+              ],
+              "properties": {
+                "bounds": {
+                  "$ref": "#/$defs/bounds"
+                },
+                "attack_reproducer": {
+                  "$ref": "#/$defs/reproducer"
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "establishment": {
+                  "const": "cited"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "citation_verified": {
+                  "type": "boolean"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

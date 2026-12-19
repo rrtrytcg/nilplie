@@ -1,0 +1,6 @@
+name = "NilplieCert"
+version = "0.1.0"
+defaultTargets = ["NilplieCert"]
+
+[[lean_lib]]
+name = "NilplieCert"
