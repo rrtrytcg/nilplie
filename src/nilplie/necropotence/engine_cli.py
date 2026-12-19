@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Necropotence v0.1.5 primary falsification engine CLI (powered by nilplie + python-flint).
 
 Implements the pinned Meshugah v0.1.5 sandboxed replay contract:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Necropotence v0.1.5 SECOND INDEPENDENT Witness Verifier (Article III.2).
 
 CRITICAL INDEPENDENCE GUARANTEE:

@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Shared graph predicate registry for Necropotence / Meshugah v0.1.5.
 
 Provides:
