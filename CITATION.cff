@@ -3,6 +3,7 @@ message: "If you use nilplie, the Phase 2 census datasets, the CAS bundles, or t
 type: software
 title: "nilplie: Exact Integral Tensor Core, Census & CAS Suite, Necropotence v0.1.5 Engine, and Pure-Kernel Zero-Dep Lean 4 Certificate Emitter"
 version: 0.2.0
+doi: 10.5281/zenodo.25403232
 date-released: 2026-12-19
 license: MIT
 authors:

@@ -1,6 +1,7 @@
 # `nilplie` — Exact Integral Tensor Core, Census & CAS Suite, Necropotence v0.1.5, and Zero-Dep Lean 4 Certificates
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25403232.svg)](https://doi.org/10.5281/zenodo.25403232)
 ![Version](https://img.shields.io/badge/version-v0.2.0-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
@@ -48,5 +49,20 @@ nilplie certify --hypergraph "H3:5:0-1-2;0-3-4" --twist-quad 1,2,3,4 --out Sunfl
 ---
 
 ## Citation
+
+Permanent Zenodo archive (v0.2.0): **DOI [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)** ([Zenodo record](https://zenodo.org/records/25403232)).
+
+```bibtex
+@software{menet2026nilplie,
+  author       = {Menet, Julien},
+  title        = {{nilplie v0.2.0: Exact Integral Tensor Core, |V|<=8 \& k=3 Hypergraph Censuses, GAP/Magma/Sage Bundles, Necropotence v0.1.5, and Pure-Kernel Zero-Dep Lean 4 Certificates}},
+  month        = dec,
+  year         = 2026,
+  publisher    = {Zenodo},
+  version      = {0.2.0},
+  doi          = {10.5281/zenodo.25403232},
+  url          = {https://doi.org/10.5281/zenodo.25403232}
+}
+```
 
 See [`CITATION.cff`](CITATION.cff) and [`.zenodo.json`](.zenodo.json). Companion papers (Papers 1–4) and their Lean 4 formalizations are hosted at [rrtrytcg/dani-mainkar-graph-lie-algebras](https://github.com/rrtrytcg/dani-mainkar-graph-lie-algebras).
