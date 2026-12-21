@@ -1,6 +1,6 @@
 # Formalization Scope Audit — `NilplieCert` (Zero-Dependency Lean 4.36.0)
 
-This document states the exact verification boundary of `NilplieCert` (100 kernel-checked
+This document states the exact verification boundary of `NilplieCert` (107 kernel-checked
 theorems across 10 modules, zero external dependencies, zero `sorry`, zero `native_decide`,
 strictly within Lean 4's 3-axiom allowlist `propext`, `Classical.choice`, `Quot.sound`,
 replayed via `leanchecker --fresh NilplieCert`).

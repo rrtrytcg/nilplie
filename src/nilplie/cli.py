@@ -126,7 +126,12 @@ def main(argv: list[str] | None = None) -> int:
     snipe_p.add_argument(
         "--verify-lean",
         action="store_true",
-        help="Run `lake build` + 3-axiom audit + `leanchecker --fresh` on the emitted refutation cert.",
+        help="Run standalone `lean -o` + 3-axiom audit + `leanchecker --fresh` on the emitted refutation cert.",
+    )
+    snipe_p.add_argument(
+        "--paranoid",
+        action="store_true",
+        help="With --verify-lean, also run external multi-kernel replay (leanchecker-paranoid, nanoda_bin, con-leche, con-ron).",
     )
     snipe_p.add_argument(
         "--verify-dir",
@@ -190,6 +195,7 @@ def main(argv: list[str] | None = None) -> int:
                 bundle_dir=args.bundle_dir,
                 verify_lean=args.verify_lean,
                 verify_dir=args.verify_dir,
+                paranoid=args.paranoid,
             )
         else:
             claim = "custom" if args.expr is not None else args.claim
@@ -206,6 +212,7 @@ def main(argv: list[str] | None = None) -> int:
                 out_lean=args.out,
                 verify_lean=args.verify_lean,
                 verify_dir=args.verify_dir,
+                paranoid=args.paranoid,
             )
         # Strip raw lean_code from JSON stdout so terminal output stays readable
         summary = {k: v for k, v in res.items() if k != "lean_code"}

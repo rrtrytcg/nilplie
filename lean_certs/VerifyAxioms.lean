@@ -2,6 +2,13 @@ import NilplieCert
 
 -- Strict 3-axiom audit: only propext, Classical.choice, Quot.sound allowed.
 #print axioms NilplieCert.not_rank_preserving_bijection_of_count_ne
+#print axioms NilplieCert.toDense_sparseMul
+#print axioms NilplieCert.isIdentityMat_toDense
+#print axioms NilplieCert.isZeroMat_toDense
+#print axioms NilplieCert.isDiagMat_toDense
+#print axioms NilplieCert.TrivialSNFRightInvCert.dense_right_inv
+#print axioms NilplieCert.TrivialSNFFactorizationCert.dense_sound
+#print axioms NilplieCert.ExtendedSNFCert.dense_sound
 #print axioms NilplieCert.Sunflower5Cert.std_m1_snf_trivial
 #print axioms NilplieCert.Sunflower5Cert.std_m2_snf_trivial
 #print axioms NilplieCert.Sunflower5Cert.std_m3_snf_trivial

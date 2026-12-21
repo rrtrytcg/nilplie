@@ -158,7 +158,14 @@ from nilplie.operators import (
 )
 from nilplie.partition_rank import (
     ORDER4_BIPARTITIONS,
+    balanced_2v2_cut_compression_algebra_mod_p,
+    balanced_2v2_cut_radical_mod_p,
+    balanced_2v2_cut_subspace_profile_mod_p,
+    balanced_2v2_obstruction_report_mod_p,
+    balanced_2v2_product_bond_profile_mod_p,
     balanced_2v2_slice_rank_profile_mod_p,
+    balanced_2v2_two_cut_coupling_mod_p,
+    balanced_2v2_two_cut_pareto_f2_sat,
     classify_k3_hypergraph_census,
     classify_k3_twist_tier,
     discover_cadical_binary,
@@ -196,7 +203,7 @@ from nilplie.structure import (
 )
 from nilplie.tensor import IntegralStructureTensor
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "ALLOWED_LEAN_AXIOMS",
@@ -214,8 +221,15 @@ __all__ = [
     "__version__",
     "all_bipartition_flattening_snfs",
     "all_flattening_snfs",
+    "balanced_2v2_cut_compression_algebra_mod_p",
+    "balanced_2v2_cut_radical_mod_p",
+    "balanced_2v2_cut_subspace_profile_mod_p",
     "balanced_2v2_flattening_snfs",
+    "balanced_2v2_obstruction_report_mod_p",
+    "balanced_2v2_product_bond_profile_mod_p",
     "balanced_2v2_slice_rank_profile_mod_p",
+    "balanced_2v2_two_cut_coupling_mod_p",
+    "balanced_2v2_two_cut_pareto_f2_sat",
     "bider_dims",
     "ce_adjoint_coboundary_matrix",
     "ce_adjoint_cohomology",

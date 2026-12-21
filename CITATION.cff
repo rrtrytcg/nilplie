@@ -1,16 +1,17 @@
 cff-version: 1.2.0
-message: "If you use nilplie, the order-4 partition-rank / contraction probes, the parametric family auto-refutation bundles, the census datasets, or the zero-dependency Lean 4 certificates in your research, please cite this release."
+message: "If you use nilplie, the balanced 2|2 cut-channel and partition-rank probes, the parametric family auto-refutation bundles, the census datasets, or the zero-dependency Lean 4 certificates in your research, please cite this release."
 type: software
 title: "nilplie: Exact Integral Tensor, Partition-Rank & Deformation Engine, Complete Censuses, and Zero-Dep Lean 4 Auto-Refutation Compiler"
-version: 0.4.0
+version: 0.5.0
 doi: 10.5281/zenodo.25403231
-date-released: 2026-12-19
+date-released: 2026-12-21
 license: MIT
 authors:
   - family-names: Menet
     given-names: Julien
     email: julienmenet57@gmail.com
     affiliation: "Independent researcher, Singapore"
+    orcid: "https://orcid.org/0009-0004-7610-0611"
 repository-code: "https://github.com/rrtrytcg/nilplie"
 keywords:
   - Lie algebras

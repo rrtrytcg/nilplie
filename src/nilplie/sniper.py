@@ -796,16 +796,18 @@ def snipe_conjecture(
     out_lean: Path | None = None,
     verify_lean: bool = False,
     verify_dir: Path | None = None,
+    paranoid: bool = False,
 ) -> dict[str, Any]:
     """Run the Necropotence v0.2 -> `nilplie certify` auto-refutation pipe.
 
     Sweeps small objects in `domain` (`"graphs"`, `"hypergraphs"`, or `"algebras"`) across
     `primes`, and on the FIRST counterexample emits a standalone zero-dep Lean 4.36.0
-    certificate (and optionally builds & audits it with `lake build` + `leanchecker --fresh`).
+    certificate (and optionally builds & audits it with standalone `lean -o` + `LEAN_PATH`
+    + `leanchecker --fresh`, plus multi-kernel replay when `paranoid=True`).
     """
     t0_ns = time.perf_counter_ns()
     if domain == "graphs":
-        return _snipe_graphs(
+        res = _snipe_graphs(
             claim,
             expr=expr,
             min_n=min_n,
@@ -813,23 +815,23 @@ def snipe_conjecture(
             primes=primes,
             module_name=module_name,
             out_lean=out_lean,
-            verify_lean=verify_lean,
+            verify_lean=False,
             verify_dir=verify_dir,
             t0_ns=t0_ns,
         )
-    if domain == "hypergraphs":
-        return _snipe_hypergraphs(
+    elif domain == "hypergraphs":
+        res = _snipe_hypergraphs(
             claim,
             min_n=min_n,
             max_n=max_n,
             max_edges=max_edges,
             module_name=module_name,
             out_lean=out_lean,
-            verify_lean=verify_lean,
+            verify_lean=False,
             verify_dir=verify_dir,
             t0_ns=t0_ns,
         )
-    if domain == "algebras":
+    elif domain == "algebras":
         alg_list: list[IntegralStructureTensor] = []
         if algebras is not None:
             alg_list.extend(algebras)
@@ -837,17 +839,29 @@ def snipe_conjecture(
             alg_list.append(load_algebra_file(Path(fpath)))
         if not alg_list:
             alg_list = _default_algebra_library()
-        return _snipe_algebras(
+        res = _snipe_algebras(
             claim,
             algebras=alg_list,
             primes=primes,
             module_name=module_name,
             out_lean=out_lean,
-            verify_lean=verify_lean,
+            verify_lean=False,
             verify_dir=verify_dir,
             t0_ns=t0_ns,
         )
-    raise ValueError(f"Unknown domain {domain!r}; choose from 'graphs', 'hypergraphs', 'algebras'.")
+    else:
+        raise ValueError(f"Unknown domain {domain!r}; choose from 'graphs', 'hypergraphs', 'algebras'.")
+
+    if verify_lean and res.get("refuted"):
+        res["lean_verification"] = verify_lean_cert_code(
+            str(res["lean_code"]),
+            list(res["theorems"]),
+            work_dir=verify_dir,
+            module_name=str(res["module_name"]),
+            paranoid=paranoid,
+        )
+        res["elapsed_ms"] = int((time.perf_counter_ns() - t0_ns) // 1_000_000)
+    return res
 
 
 # =====================================================================
@@ -999,6 +1013,7 @@ def snipe_family(
     bundle_dir: Path | None = None,
     verify_lean: bool = False,
     verify_dir: Path | None = None,
+    paranoid: bool = False,
 ) -> dict[str, Any]:
     """Track 2.2 Symbolic Dimension-Family Sweeper (`nilplie snipe --family`).
 
@@ -1075,6 +1090,7 @@ def snipe_family(
             primary_theorems,
             work_dir=verify_dir,
             module_name=primary_mod,
+            paranoid=paranoid,
         )
 
     bundle_manifest: dict[str, Any] | None = None

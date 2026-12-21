@@ -913,6 +913,7 @@ def exact_order3_slice_rank_f2_sat(
     }
 
 
+
 def _check_order4_partition_signature_f2_sat(
     tensor_f2: Sequence[Sequence[Sequence[Sequence[int]]]],
     counts_by_cut: Sequence[int],
@@ -1094,6 +1095,7 @@ def exact_order4_partition_rank_f2_sat(
         "status": "LOWER_BOUND_ONLY",
         "elapsed_ms": int((time.perf_counter_ns() - t0) // 1_000_000),
     }
+
 
 
 # =====================================================================
@@ -1393,5 +1395,1421 @@ def classify_k3_hypergraph_census(
             "tier3_analytic_blind_count": sum(1 for w in tier3_witnesses if w.get("analytic_rank_blind")),
             "tier3_witnesses": tier3_witnesses,
         },
+        "elapsed_ms": int((time.perf_counter_ns() - t0) // 1_000_000),
+    }
+
+
+# =====================================================================
+# 6. Exact 2|2 Cut-Rank, Bond-Dimension, Cut-Subspace, and All-Power
+#    Compression-Algebra Obstructions (Zero-Float, Arbitrary Prime p)
+# =====================================================================
+
+
+def _normalize_2v2_cut(
+    cut: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]],
+) -> tuple[tuple[int, int], tuple[int, int], tuple[int, int, int, int]]:
+    """Normalize a 1-indexed balanced 2|2 cut `(a, b)` or `((a, b), (c, d))` into
+    `(row_modes_1idx, col_modes_1idx, (a0, b0, c0, d0))` with 0-indexed coordinates.
+    """
+    if len(cut) != 2:
+        raise ValueError(f"Expected a 2|2 cut specification, got {cut!r}.")
+    if isinstance(cut[0], int) and isinstance(cut[1], int):
+        row_modes = (int(cut[0]), int(cut[1]))
+        if row_modes[0] == row_modes[1] or not (1 <= row_modes[0] <= 4 and 1 <= row_modes[1] <= 4):
+            raise ValueError(f"Invalid 1-indexed row modes {row_modes!r} for order-4 tensor.")
+        rem = tuple(m for m in (1, 2, 3, 4) if m not in row_modes)
+        col_modes = (rem[0], rem[1])
+    else:
+        rm, cm = cut
+        if not (isinstance(rm, tuple) and isinstance(cm, tuple) and len(rm) == 2 and len(cm) == 2):
+            raise ValueError(f"Invalid balanced 2|2 cut {cut!r}.")
+        row_modes = (int(rm[0]), int(rm[1]))
+        col_modes = (int(cm[0]), int(cm[1]))
+        if set(row_modes) | set(col_modes) != {1, 2, 3, 4}:
+            raise ValueError(f"Balanced 2|2 cut must partition {{1,2,3,4}}, got {cut!r}.")
+    a0, b0, c0, d0 = row_modes[0] - 1, row_modes[1] - 1, col_modes[0] - 1, col_modes[1] - 1
+    return row_modes, col_modes, (a0, b0, c0, d0)
+
+
+def _extract_order4_mod_p_array(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    modes_0idx: tuple[int, int, int, int],
+) -> tuple[list[list[list[list[int]]]], tuple[int, int, int, int]]:
+    """Extract dense 4D array `T[ia][ib][ic][id] in {0..p-1}` permuted into `(a, b, c, d)` order."""
+    if tensor.order != 4 or len(axis_indices) != 4:
+        raise ValueError("Balanced 2|2 obstruction invariants require an order-4 tensor and 4 axis lists.")
+    if p < 2:
+        raise ValueError(f"Prime modulus p must be >= 2, got {p}.")
+    a, b, c, d = modes_0idx
+    da, db, dc, dd = len(axis_indices[a]), len(axis_indices[b]), len(axis_indices[c]), len(axis_indices[d])
+    pos = [{v: i for i, v in enumerate(ax)} for ax in axis_indices]
+    arr = [[[[0] * dd for _ in range(dc)] for _ in range(db)] for _ in range(da)]
+    for idx, val in tensor.entries.items():
+        mv = val % p
+        if mv == 0:
+            continue
+        if idx[a] in pos[a] and idx[b] in pos[b] and idx[c] in pos[c] and idx[d] in pos[d]:
+            ia, ib, ic, id_ = pos[a][idx[a]], pos[b][idx[b]], pos[c][idx[c]], pos[d][idx[d]]
+            arr[ia][ib][ic][id_] = (arr[ia][ib][ic][id_] + mv) % p
+    return arr, (da, db, dc, dd)
+
+
+def _extract_2v2_slice_bases_mod_p(
+    arr: Sequence[Sequence[Sequence[Sequence[int]]]],
+    dims: tuple[int, int, int, int],
+    p: int,
+) -> tuple[list[list[list[int]]], list[list[list[int]]]]:
+    """Return exact linearly independent bases over F_p for the two 2|2 cut image matrix subspaces:
+      - `basis_right`: basis of M_{ab|cd}(T) <= F_p^{dc x dd}
+      - `basis_left`:  basis of M_{cd|ab}(T) <= F_p^{da x db}
+    """
+    da, db, dc, dd = dims
+
+    def _select_basis(raw_mats: list[list[list[int]]], nrows: int, ncols: int) -> list[list[list[int]]]:
+        if nrows == 0 or ncols == 0:
+            return []
+        if p == 2:
+            pivots_f2: dict[int, int] = {}
+            out_f2: list[list[list[int]]] = []
+            for mat in raw_mats:
+                flat = 0
+                for r_i in range(nrows):
+                    row = mat[r_i]
+                    for c_i in range(ncols):
+                        if row[c_i] & 1:
+                            flat |= 1 << (r_i * ncols + c_i)
+                v = flat
+                while v:
+                    lead = v.bit_length() - 1
+                    if lead in pivots_f2:
+                        v ^= pivots_f2[lead]
+                    else:
+                        pivots_f2[lead] = v
+                        out_f2.append(mat)
+                        break
+            return out_f2
+
+        # General prime p: exact Gaussian elimination on flattened vectors over F_p
+        pivots_fp: dict[int, list[int]] = {}
+        out_fp: list[list[list[int]]] = []
+        width = nrows * ncols
+        for mat in raw_mats:
+            vec = [mat[r_i][c_i] % p for r_i in range(nrows) for c_i in range(ncols)]
+            for idx in range(width):
+                val = vec[idx]
+                if val == 0:
+                    continue
+                if idx in pivots_fp:
+                    prow = pivots_fp[idx]
+                    for j in range(idx, width):
+                        if prow[j]:
+                            vec[j] = (vec[j] - val * prow[j]) % p
+                else:
+                    inv = pow(val, p - 2, p)
+                    pivots_fp[idx] = [(x * inv) % p for x in vec]
+                    out_fp.append(mat)
+                    break
+        return out_fp
+
+    raw_right = [
+        [[arr[ia][ib][ic][id_] for id_ in range(dd)] for ic in range(dc)]
+        for ia in range(da)
+        for ib in range(db)
+    ]
+    raw_left = [
+        [[arr[ia][ib][ic][id_] for ib in range(db)] for ia in range(da)]
+        for ic in range(dc)
+        for id_ in range(dd)
+    ]
+    return _select_basis(raw_right, dc, dd), _select_basis(raw_left, da, db)
+
+
+def _mat_to_f2_bitmasks(mat: Sequence[Sequence[int]]) -> list[int]:
+    out: list[int] = []
+    for row in mat:
+        mask = 0
+        for c_i, val in enumerate(row):
+            if val & 1:
+                mask |= 1 << c_i
+        out.append(mask)
+    return out
+
+
+def _rank_dense_mod_p(mat: Sequence[Sequence[int]], p: int) -> int:
+    if not mat or not mat[0]:
+        return 0
+    if p == 2:
+        return _gf2_bitmask_rank(_mat_to_f2_bitmasks(mat))
+    return rank_mod_p(flint.nmod_mat([[x % p for x in r] for r in mat], p), p)
+
+
+def _projective_vectors_mod_p(n: int, p: int) -> list[tuple[int, ...]]:
+    """All normalized projective representatives in P^{n-1}(F_p) (first nonzero entry equals 1)."""
+    out: list[tuple[int, ...]] = []
+    for lead in range(n):
+        prefix = (0,) * lead + (1,)
+        if lead == n - 1:
+            out.append(prefix)
+        else:
+            for tail in itertools.product(range(p), repeat=n - 1 - lead):
+                out.append(prefix + tail)
+    return out
+
+
+def balanced_2v2_product_bond_profile_mod_p(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    *,
+    cut: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 2), (3, 4)),
+) -> dict[str, Any]:
+    """Compute exact product-input 2|2 bond-dimension histograms over F_p for a balanced cut `(a,b)|(c,d)`:
+
+      - `right_profile`: histogram of `rk_{F_p}(M_{ab|cd}(T)(u otimes v))` over all nonzero
+        `(u, v) in (F_p^{d_a} \\ {0}) x (F_p^{d_b} \\ {0})`.
+      - `left_profile`:  histogram of `rk_{F_p}(M_{cd|ab}(T)(x otimes y))` over all nonzero
+        `(x, y) in (F_p^{d_c} \\ {0}) x (F_p^{d_d} \\ {0})`.
+      - `max_bond_dim_right`, `max_bond_dim_left`, `cut_rank`: strictly monotone under
+        arbitrary (not-necessarily-invertible) unconstrained linear restriction `T' <=_{F_p} T`.
+
+    Strictly invariant under unconstrained `GL_{d_1}(F_p) x GL_{d_2}(F_p) x GL_{d_3}(F_p) x GL_{d_4}(F_p)`.
+    """
+    row_modes, col_modes, modes_0 = _normalize_2v2_cut(cut)
+    arr, dims = _extract_order4_mod_p_array(tensor, axis_indices, p, modes_0)
+    da, db, dc, dd = dims
+    basis_r, _ = _extract_2v2_slice_bases_mod_p(arr, dims, p)
+    cut_rank = len(basis_r)
+
+    def _prod_hist_f2(
+        s_masks: list[list[list[int]]],
+        d1: int,
+        d2: int,
+        nrows: int,
+    ) -> dict[int, int]:
+        if d1 == 0 or d2 == 0:
+            return {}
+        hist: Counter[int] = Counter()
+        for m1 in range(1, 1 << d1):
+            u_rows = [[0] * nrows for _ in range(d2)]
+            for i1 in range(d1):
+                if (m1 >> i1) & 1:
+                    s_i1 = s_masks[i1]
+                    for i2 in range(d2):
+                        si = s_i1[i2]
+                        ur = u_rows[i2]
+                        for r in range(nrows):
+                            ur[r] ^= si[r]
+            cur = [0] * nrows
+            prev_g = 0
+            for step in range(1, 1 << d2):
+                g = step ^ (step >> 1)
+                bit = (g ^ prev_g).bit_length() - 1
+                ur = u_rows[bit]
+                for r in range(nrows):
+                    cur[r] ^= ur[r]
+                hist[_gf2_bitmask_rank(cur)] += 1
+                prev_g = g
+        return dict(sorted(hist.items()))
+
+    def _prod_hist_fp(
+        s_mats: list[list[list[list[int]]]],
+        d1: int,
+        d2: int,
+        nrows: int,
+        ncols: int,
+    ) -> dict[int, int]:
+        if d1 == 0 or d2 == 0:
+            return {}
+        # By homogeneity rk(M((c1 u) otimes (c2 v))) = rk(M(u otimes v)) for nonzero scalars c1, c2 in F_p^*,
+        # we iterate over projective representatives P^{d1-1}(F_p) x P^{d2-1}(F_p) and multiply counts by (p-1)^2!
+        scale = (p - 1) * (p - 1)
+        proj1 = _projective_vectors_mod_p(d1, p)
+        proj2 = _projective_vectors_mod_p(d2, p)
+        hist: Counter[int] = Counter()
+        for u in proj1:
+            u_slices = [[[0] * ncols for _ in range(nrows)] for _ in range(d2)]
+            for i1, c1 in enumerate(u):
+                if c1 == 0:
+                    continue
+                s1 = s_mats[i1]
+                for i2 in range(d2):
+                    src = s1[i2]
+                    dst = u_slices[i2]
+                    for r in range(nrows):
+                        srow = src[r]
+                        drow = dst[r]
+                        for c_i in range(ncols):
+                            if srow[c_i]:
+                                drow[c_i] = (drow[c_i] + c1 * srow[c_i]) % p
+            for v in proj2:
+                mat = [[0] * ncols for _ in range(nrows)]
+                for i2, c2 in enumerate(v):
+                    if c2 == 0:
+                        continue
+                    src = u_slices[i2]
+                    for r in range(nrows):
+                        srow = src[r]
+                        drow = mat[r]
+                        for c_i in range(ncols):
+                            if srow[c_i]:
+                                drow[c_i] = (drow[c_i] + c2 * srow[c_i]) % p
+                rk = rank_mod_p(flint.nmod_mat(mat, p), p) if nrows and ncols else 0
+                hist[rk] += scale
+        return dict(sorted(hist.items()))
+
+    if p == 2:
+        s_right_f2 = [
+            [[sum(((arr[ia][ib][ic][id_] & 1) << id_) for id_ in range(dd)) for ic in range(dc)] for ib in range(db)]
+            for ia in range(da)
+        ]
+        s_left_f2 = [
+            [[sum(((arr[ia][ib][ic][id_] & 1) << ib) for ib in range(db)) for ia in range(da)] for id_ in range(dd)]
+            for ic in range(dc)
+        ]
+        right_profile = _prod_hist_f2(s_right_f2, da, db, dc)
+        left_profile = _prod_hist_f2(s_left_f2, dc, dd, da)
+    else:
+        s_right_fp = [
+            [[[arr[ia][ib][ic][id_] for id_ in range(dd)] for ic in range(dc)] for ib in range(db)]
+            for ia in range(da)
+        ]
+        s_left_fp = [
+            [[[arr[ia][ib][ic][id_] for ib in range(db)] for ia in range(da)] for id_ in range(dd)]
+            for ic in range(dc)
+        ]
+        right_profile = _prod_hist_fp(s_right_fp, da, db, dc, dd)
+        left_profile = _prod_hist_fp(s_left_fp, dc, dd, da, db)
+
+    return {
+        "cut": (row_modes, col_modes),
+        "p": p,
+        "dims": dims,
+        "cut_rank": cut_rank,
+        "max_bond_dim_right": max(right_profile) if right_profile else 0,
+        "max_bond_dim_left": max(left_profile) if left_profile else 0,
+        "right_profile": right_profile,
+        "left_profile": left_profile,
+    }
+
+
+def _subspace_rank_profile_from_basis_mod_p(
+    basis: Sequence[Sequence[Sequence[int]]],
+    nrows: int,
+    ncols: int,
+    p: int,
+    *,
+    max_subspace_states: int = 16384,
+) -> dict[int, int] | None:
+    """Exact rank histogram over ALL p^R elements of a matrix subspace spanned by `basis` over F_p."""
+    rdim = len(basis)
+    if rdim == 0:
+        return {0: 1}
+    if p**rdim > max_subspace_states:
+        return None
+    if nrows == 0 or ncols == 0:
+        return {0: p**rdim}
+
+    if p == 2:
+        b_masks = [_mat_to_f2_bitmasks(m) for m in basis]
+        cur = [0] * nrows
+        counts: dict[int, int] = {0: 1}
+        prev_g = 0
+        for step in range(1, 1 << rdim):
+            g = step ^ (step >> 1)
+            bit = (g ^ prev_g).bit_length() - 1
+            bm = b_masks[bit]
+            for r in range(nrows):
+                cur[r] ^= bm[r]
+            rk = _gf2_bitmask_rank(cur)
+            counts[rk] = counts.get(rk, 0) + 1
+            prev_g = g
+        return dict(sorted(counts.items()))
+
+    # General prime p: iterate over projective rays P^{rdim-1}(F_p) and weight by (p-1)
+    counts_fp: dict[int, int] = {0: 1}
+    scale = p - 1
+    for coeffs in _projective_vectors_mod_p(rdim, p):
+        mat = [[0] * ncols for _ in range(nrows)]
+        for b_i, cf in enumerate(coeffs):
+            if cf == 0:
+                continue
+            bm = basis[b_i]
+            for r in range(nrows):
+                brow = bm[r]
+                mrow = mat[r]
+                for c_i in range(ncols):
+                    if brow[c_i]:
+                        mrow[c_i] = (mrow[c_i] + cf * brow[c_i]) % p
+        rk = rank_mod_p(flint.nmod_mat(mat, p), p)
+        counts_fp[rk] = counts_fp.get(rk, 0) + scale
+    return dict(sorted(counts_fp.items()))
+
+
+def balanced_2v2_cut_subspace_profile_mod_p(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    *,
+    cut: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 2), (3, 4)),
+    max_subspace_states: int = 16384,
+) -> dict[str, Any]:
+    """Compute exact matrix-rank histograms across ALL `p^R` operators in the two 2|2 cut image
+    subspaces `M_{ab|cd}(T) <= F_p^{d_c x d_d}` and `M_{cd|ab}(T) <= F_p^{d_a x d_b}`.
+
+    Strictly invariant even under the larger merged-leg group `GL_{d_a d_b} x GL_{d_c} x GL_{d_d}`
+    (for `right_subspace_profile`) and `GL_{d_c d_d} x GL_{d_a} x GL_{d_b}` (for `left_subspace_profile`).
+    """
+    row_modes, col_modes, modes_0 = _normalize_2v2_cut(cut)
+    arr, dims = _extract_order4_mod_p_array(tensor, axis_indices, p, modes_0)
+    da, db, dc, dd = dims
+    basis_r, basis_l = _extract_2v2_slice_bases_mod_p(arr, dims, p)
+    r_hist = _subspace_rank_profile_from_basis_mod_p(
+        basis_r, dc, dd, p, max_subspace_states=max_subspace_states
+    )
+    l_hist = _subspace_rank_profile_from_basis_mod_p(
+        basis_l, da, db, p, max_subspace_states=max_subspace_states
+    )
+    return {
+        "cut": (row_modes, col_modes),
+        "p": p,
+        "dims": dims,
+        "cut_rank": len(basis_r),
+        "right_subspace_profile": r_hist,
+        "left_subspace_profile": l_hist,
+        "right_max_rank": max(r_hist) if r_hist else None,
+        "left_max_rank": max(l_hist) if l_hist else None,
+    }
+
+
+def _max_rank_radical_from_basis_mod_p(
+    basis: Sequence[Sequence[Sequence[int]]],
+    nrows: int,
+    ncols: int,
+    p: int,
+    *,
+    max_radical_states: int = 4096,
+) -> dict[str, Any]:
+    """Compute the exact max-rank translation radical of a matrix subspace M = span(basis) over F_p:
+        N_max(M) = { B in M : forall X in M, rk(X + B) == r_max <=> rk(X) == r_max }.
+    """
+    rdim = len(basis)
+    if rdim == 0:
+        return {
+            "computed": True,
+            "max_rank": 0,
+            "radical_dim": 0,
+            "is_square_invertibility_radical": False,
+            "radical_basis": [],
+        }
+    if p**rdim > max_radical_states:
+        return {
+            "computed": False,
+            "max_rank": None,
+            "radical_dim": None,
+            "is_square_invertibility_radical": False,
+            "radical_basis": [],
+        }
+
+    if p == 2:
+        b_masks = [_mat_to_f2_bitmasks(m) for m in basis]
+        n_states = 1 << rdim
+        ranks = [0] * n_states
+        cur = [0] * nrows
+        prev_g = 0
+        max_rk = 0
+        for step in range(1, n_states):
+            g = step ^ (step >> 1)
+            bit = (g ^ prev_g).bit_length() - 1
+            bm = b_masks[bit]
+            for r in range(nrows):
+                cur[r] ^= bm[r]
+            rk = _gf2_bitmask_rank(cur)
+            ranks[g] = rk
+            max_rk = max(max_rk, rk)
+            prev_g = g
+
+        is_max = [rk == max_rk for rk in ranks]
+        if max_rk == 0:
+            rad_masks = list(range(n_states))
+        else:
+            x0 = next(x for x, fl in enumerate(is_max) if fl)
+            rad_masks = [0]
+            for bmask in range(1, n_states):
+                if is_max[bmask] or not is_max[x0 ^ bmask]:
+                    continue
+                ok = True
+                for xmask in range(n_states):
+                    if is_max[xmask ^ bmask] != is_max[xmask]:
+                        ok = False
+                        break
+                if ok:
+                    rad_masks.append(bmask)
+
+        # Extract basis matrices for rad_masks
+        piv: dict[int, int] = {}
+        rad_basis: list[list[list[int]]] = []
+        for bm in rad_masks:
+            v = bm
+            while v:
+                lead = v.bit_length() - 1
+                if lead in piv:
+                    v ^= piv[lead]
+                else:
+                    piv[lead] = v
+                    mat = [[0] * ncols for _ in range(nrows)]
+                    for b_i in range(rdim):
+                        if (bm >> b_i) & 1:
+                            src = basis[b_i]
+                            for r in range(nrows):
+                                for c_i in range(ncols):
+                                    mat[r][c_i] ^= src[r][c_i] & 1
+                    rad_basis.append(mat)
+                    break
+
+        return {
+            "computed": True,
+            "max_rank": max_rk,
+            "radical_dim": len(rad_basis),
+            "is_square_invertibility_radical": (nrows == ncols and max_rk == nrows),
+            "radical_basis": rad_basis,
+        }
+
+    # General prime p: enumerate all p^rdim coordinate tuples directly
+    coords_list = list(itertools.product(range(p), repeat=rdim))
+    ranks_map: dict[tuple[int, ...], int] = {}
+    max_rk = 0
+    for cvec in coords_list:
+        mat = [[0] * ncols for _ in range(nrows)]
+        for b_i, cf in enumerate(cvec):
+            if cf == 0:
+                continue
+            src = basis[b_i]
+            for r in range(nrows):
+                for c_i in range(ncols):
+                    if src[r][c_i]:
+                        mat[r][c_i] = (mat[r][c_i] + cf * src[r][c_i]) % p
+        rk = rank_mod_p(flint.nmod_mat(mat, p), p) if nrows and ncols else 0
+        ranks_map[cvec] = rk
+        max_rk = max(max_rk, rk)
+
+    is_max_map = {cvec: (rk == max_rk) for cvec, rk in ranks_map.items()}
+    if max_rk == 0:
+        rad_vecs = list(coords_list)
+    else:
+        x0 = next(cvec for cvec, fl in is_max_map.items() if fl)
+        rad_vecs = [(0,) * rdim]
+        for bvec in coords_list:
+            if not any(bvec):
+                continue
+            x0_plus_b = tuple((x0[i] + bvec[i]) % p for i in range(rdim))
+            if is_max_map[bvec] or not is_max_map[x0_plus_b]:
+                continue
+            ok = True
+            for xvec in coords_list:
+                x_plus_b = tuple((xvec[i] + bvec[i]) % p for i in range(rdim))
+                if is_max_map[x_plus_b] != is_max_map[xvec]:
+                    ok = False
+                    break
+            if ok:
+                rad_vecs.append(bvec)
+
+    # Extract F_p basis of rad_vecs
+    piv_fp: dict[int, list[int]] = {}
+    rad_basis_fp: list[list[list[int]]] = []
+    for bvec in rad_vecs:
+        vec = list(bvec)
+        for idx in range(rdim):
+            val = vec[idx]
+            if val == 0:
+                continue
+            if idx in piv_fp:
+                prow = piv_fp[idx]
+                for j in range(idx, rdim):
+                    if prow[j]:
+                        vec[j] = (vec[j] - val * prow[j]) % p
+            else:
+                inv = pow(val, p - 2, p)
+                piv_fp[idx] = [(x * inv) % p for x in vec]
+                mat = [[0] * ncols for _ in range(nrows)]
+                for b_i, cf in enumerate(bvec):
+                    if cf == 0:
+                        continue
+                    src = basis[b_i]
+                    for r in range(nrows):
+                        for c_i in range(ncols):
+                            if src[r][c_i]:
+                                mat[r][c_i] = (mat[r][c_i] + cf * src[r][c_i]) % p
+                rad_basis_fp.append(mat)
+                break
+
+    return {
+        "computed": True,
+        "max_rank": max_rk,
+        "radical_dim": len(rad_basis_fp),
+        "is_square_invertibility_radical": (nrows == ncols and max_rk == nrows),
+        "radical_basis": rad_basis_fp,
+    }
+
+
+def balanced_2v2_cut_radical_mod_p(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    *,
+    cut: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 2), (3, 4)),
+    max_radical_states: int = 4096,
+) -> dict[str, Any]:
+    """Compute exact max-rank / invertibility radicals of both 2|2 cut image subspaces
+    `M_{ab|cd}(T) <= F_p^{d_c x d_d}` and `M_{cd|ab}(T) <= F_p^{d_a x d_b}`.
+
+    Strictly invariant under merged-leg `GL_{d_a d_b} x GL_{d_c} x GL_{d_d}` (right)
+    and `GL_{d_c d_d} x GL_{d_a} x GL_{d_b}` (left).
+    """
+    row_modes, col_modes, modes_0 = _normalize_2v2_cut(cut)
+    arr, dims = _extract_order4_mod_p_array(tensor, axis_indices, p, modes_0)
+    da, db, dc, dd = dims
+    basis_r, basis_l = _extract_2v2_slice_bases_mod_p(arr, dims, p)
+    rad_r = _max_rank_radical_from_basis_mod_p(basis_r, dc, dd, p, max_radical_states=max_radical_states)
+    rad_l = _max_rank_radical_from_basis_mod_p(basis_l, da, db, p, max_radical_states=max_radical_states)
+    return {
+        "cut": (row_modes, col_modes),
+        "p": p,
+        "dims": dims,
+        "cut_rank": len(basis_r),
+        "right": rad_r,
+        "left": rad_l,
+    }
+
+
+def _find_invertible_in_basis_span_mod_p(
+    basis: Sequence[Sequence[Sequence[int]]],
+    n: int,
+    p: int,
+    *,
+    max_search_states: int = 16384,
+) -> flint.nmod_mat | None:
+    """Deterministically find an invertible n x n matrix `S_0` in `span_{F_p}(basis)` if one exists."""
+    rdim = len(basis)
+    if rdim == 0 or n == 0:
+        return None
+    # Fast check on individual basis matrices and pairwise sums first
+    for m in basis:
+        if _rank_dense_mod_p(m, p) == n:
+            return flint.nmod_mat([[x % p for x in r] for r in m], p)
+
+    if p == 2:
+        if (1 << rdim) > max_search_states:
+            return None
+        b_masks = [_mat_to_f2_bitmasks(m) for m in basis]
+        cur = [0] * n
+        prev_g = 0
+        for step in range(1, 1 << rdim):
+            g = step ^ (step >> 1)
+            bit = (g ^ prev_g).bit_length() - 1
+            bm = b_masks[bit]
+            for r in range(n):
+                cur[r] ^= bm[r]
+            if _gf2_bitmask_rank(cur) == n:
+                return flint.nmod_mat([[(cur[r] >> c) & 1 for c in range(n)] for r in range(n)], 2)
+            prev_g = g
+        return None
+
+    if p**rdim > max_search_states:
+        return None
+    for coeffs in _projective_vectors_mod_p(rdim, p):
+        mat = [[0] * n for _ in range(n)]
+        for b_i, cf in enumerate(coeffs):
+            if cf == 0:
+                continue
+            src = basis[b_i]
+            for r in range(n):
+                for c_i in range(n):
+                    if src[r][c_i]:
+                        mat[r][c_i] = (mat[r][c_i] + cf * src[r][c_i]) % p
+        fm = flint.nmod_mat(mat, p)
+        if rank_mod_p(fm, p) == n:
+            return fm
+    return None
+
+
+def _analyze_square_cut_compression_algebra_mod_p(
+    basis: Sequence[Sequence[Sequence[int]]],
+    n: int,
+    p: int,
+    *,
+    max_search_states: int = 16384,
+    max_projective_vectors: int = 65536,
+) -> dict[str, Any]:
+    """Compute the normalized left-multiplication algebra `Alg_{F_p}(S_0^{-1} M)` and exact
+    equal-dimension compression-pair status (`0 < dim U = dim W < n` with `M(U) <= W`) for a square
+    matrix subspace `M <= M_n(F_p)`.
+
+    All-Power N >= 1 Theorem:
+      - If `is_full_matrix_algebra == True` (`dim Alg(S_0^{-1} M) == n^2`), then for EVERY N >= 1
+        and EVERY field extension L / F_p (including algebraic closure), `M^{otimes N} otimes L`
+        generates `M_{n^N}(L)` and admits NO equal-dimension compression pair.
+      - If `is_square_reducible == True` with verified compression pair `(U, W)` (`0 < dim U = dim W < n`,
+        `M(U) <= W`), then for EVERY N >= 1 and EVERY field extension L / F_p, `M^{otimes N} otimes L`
+        maps `(U otimes L) otimes (L^n)^{otimes (N-1)}` into `(W otimes L) otimes (L^n)^{otimes (N-1)}`,
+        hence IS square-reducible.
+    """
+    s0 = _find_invertible_in_basis_span_mod_p(basis, n, p, max_search_states=max_search_states)
+    if s0 is None:
+        return {
+            "is_square": True,
+            "dim_n": n,
+            "has_invertible": False,
+            "alg_dim": None,
+            "is_full_matrix_algebra": False,
+            "is_square_reducible": None,
+            "compression_subspace_dim": None,
+            "compression_u_basis": None,
+            "compression_w_basis": None,
+        }
+
+    s0_inv = s0.inv()
+    a_gens = [s0_inv * flint.nmod_mat([[x % p for x in r] for r in m], p) for m in basis]
+
+    # Exact multiplicative closure of Alg_{F_p}(S_0^{-1} M) inside M_n(F_p)
+    width = n * n
+    span: list[flint.nmod_mat] = []
+    queue: list[flint.nmod_mat] = list(a_gens)
+
+    if p == 2:
+        piv_f2: dict[int, int] = {}
+        while queue:
+            m = queue.pop(0)
+            flat = 0
+            for r in range(n):
+                for c_i in range(n):
+                    if int(m[r, c_i]) & 1:
+                        flat |= 1 << (r * n + c_i)
+            v = flat
+            while v:
+                lead = v.bit_length() - 1
+                if lead in piv_f2:
+                    v ^= piv_f2[lead]
+                else:
+                    piv_f2[lead] = v
+                    span.append(m)
+                    if len(span) == width:
+                        queue.clear()
+                        break
+                    for prev in span:
+                        queue.append(prev * m)
+                        queue.append(m * prev)
+                    break
+    else:
+        piv_fp: dict[int, list[int]] = {}
+        while queue:
+            m = queue.pop(0)
+            vec = [int(m[r, c_i]) % p for r in range(n) for c_i in range(n)]
+            inserted = False
+            for idx in range(width):
+                val = vec[idx]
+                if val == 0:
+                    continue
+                if idx in piv_fp:
+                    prow = piv_fp[idx]
+                    for j in range(idx, width):
+                        if prow[j]:
+                            vec[j] = (vec[j] - val * prow[j]) % p
+                else:
+                    inv = pow(val, p - 2, p)
+                    piv_fp[idx] = [(x * inv) % p for x in vec]
+                    span.append(m)
+                    inserted = True
+                    break
+            if inserted:
+                if len(span) == width:
+                    break
+                for prev in span:
+                    queue.append(prev * m)
+                    queue.append(m * prev)
+
+    alg_dim = len(span)
+    is_full = alg_dim == width
+    if is_full:
+        return {
+            "is_square": True,
+            "dim_n": n,
+            "has_invertible": True,
+            "alg_dim": alg_dim,
+            "is_full_matrix_algebra": True,
+            "is_square_reducible": False,
+            "compression_subspace_dim": None,
+            "compression_u_basis": None,
+            "compression_w_basis": None,
+        }
+
+    # Check exact irreducibility over F_p by testing cyclic submodules Alg(S_0^{-1} M) * v over P^{n-1}(F_p)
+    num_proj = (p**n - 1) // (p - 1)
+    if num_proj > max_projective_vectors:
+        return {
+            "is_square": True,
+            "dim_n": n,
+            "has_invertible": True,
+            "alg_dim": alg_dim,
+            "is_full_matrix_algebra": False,
+            "is_square_reducible": None,
+            "compression_subspace_dim": None,
+            "compression_u_basis": None,
+            "compression_w_basis": None,
+        }
+
+    min_dim = n
+    best_u_basis: list[list[int]] | None = None
+
+    if p == 2:
+        span_rows = [[sum(((int(m[r, c_i]) & 1) << c_i) for c_i in range(n)) for r in range(n)] for m in span]
+        for vmask in range(1, 1 << n):
+            piv_v: dict[int, int] = {}
+            for mr in span_rows:
+                out_mask = 0
+                for r in range(n):
+                    if (mr[r] & vmask).bit_count() & 1:
+                        out_mask |= 1 << r
+                x = out_mask
+                while x:
+                    lead = x.bit_length() - 1
+                    if lead in piv_v:
+                        x ^= piv_v[lead]
+                    else:
+                        piv_v[lead] = x
+                        break
+            if 0 < len(piv_v) < min_dim:
+                min_dim = len(piv_v)
+                best_u_basis = [[(mask >> i) & 1 for i in range(n)] for mask in sorted(piv_v.values())]
+    else:
+        span_dense = [[[int(m[r, c_i]) % p for c_i in range(n)] for r in range(n)] for m in span]
+        for vvec in _projective_vectors_mod_p(n, p):
+            piv_v_fp: dict[int, list[int]] = {}
+            raw_u: list[list[int]] = []
+            for md in span_dense:
+                out_v = [sum(md[r][c_i] * vvec[c_i] for c_i in range(n)) % p for r in range(n)]
+                work = list(out_v)
+                for idx in range(n):
+                    val = work[idx]
+                    if val == 0:
+                        continue
+                    if idx in piv_v_fp:
+                        prow = piv_v_fp[idx]
+                        for j in range(idx, n):
+                            if prow[j]:
+                                work[j] = (work[j] - val * prow[j]) % p
+                    else:
+                        inv = pow(val, p - 2, p)
+                        piv_v_fp[idx] = [(x * inv) % p for x in work]
+                        raw_u.append(out_v)
+                        break
+                if len(raw_u) >= min_dim:
+                    break
+            if 0 < len(raw_u) < min_dim:
+                min_dim = len(raw_u)
+                best_u_basis = raw_u
+
+    if best_u_basis is None:
+        return {
+            "is_square": True,
+            "dim_n": n,
+            "has_invertible": True,
+            "alg_dim": alg_dim,
+            "is_full_matrix_algebra": False,
+            "is_square_reducible": False,
+            "compression_subspace_dim": None,
+            "compression_u_basis": None,
+            "compression_w_basis": None,
+        }
+
+    # Independently compute W = span{ B * u : B in basis, u in U } and verify dim(W) == dim(U) directly!
+    w_vecs: list[list[int]] = []
+    for bm in basis:
+        for uvec in best_u_basis:
+            w_vecs.append([sum(bm[r][c_i] * uvec[c_i] for c_i in range(n)) % p for r in range(n)])
+    # Extract exact basis of W over F_p
+    w_piv: dict[int, list[int]] = {}
+    w_basis: list[list[int]] = []
+    for wv in w_vecs:
+        work = list(wv)
+        for idx in range(n):
+            val = work[idx]
+            if val == 0:
+                continue
+            if idx in w_piv:
+                prow = w_piv[idx]
+                for j in range(idx, n):
+                    if prow[j]:
+                        work[j] = (work[j] - val * prow[j]) % p
+            else:
+                inv = pow(val, p - 2, p)
+                w_piv[idx] = [(x * inv) % p for x in work]
+                w_basis.append(wv)
+                break
+
+    if len(w_basis) != len(best_u_basis):
+        raise RuntimeError(
+            f"Internal compression-pair verification failed: dim(U)={len(best_u_basis)} vs dim(M(U))={len(w_basis)}."
+        )
+
+    return {
+        "is_square": True,
+        "dim_n": n,
+        "has_invertible": True,
+        "alg_dim": alg_dim,
+        "is_full_matrix_algebra": False,
+        "is_square_reducible": True,
+        "compression_subspace_dim": len(best_u_basis),
+        "compression_u_basis": best_u_basis,
+        "compression_w_basis": w_basis,
+    }
+
+
+def balanced_2v2_cut_compression_algebra_mod_p(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    *,
+    cut: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 2), (3, 4)),
+    max_search_states: int = 16384,
+    max_projective_vectors: int = 65536,
+) -> dict[str, Any]:
+    """Inspect square 2|2 cut image subspaces `M_{ab|cd}(T)` (when `d_c == d_d`) and `M_{cd|ab}(T)`
+    (when `d_a == d_b`) for the Full-Matrix-Algebra vs. Square-Reducible Compression-Pair dichotomy.
+
+    Whenever one tensor generates the full matrix algebra `M_n(F_p)` and the other admits a verified
+    compression pair `(U, W)` (`0 < dim U = dim W < n`), this certifies `T_1^{otimes N} !~ T_2^{otimes N}`
+    for EVERY tensor power `N >= 1` and over EVERY field extension `L / F_p` (even under the merged-leg
+    group `GL_{(d_a d_b)^N} x GL_{n^N} x GL_{n^N}` or `GL_{(d_c d_d)^N} x GL_{n^N} x GL_{n^N}`).
+    """
+    row_modes, col_modes, modes_0 = _normalize_2v2_cut(cut)
+    arr, dims = _extract_order4_mod_p_array(tensor, axis_indices, p, modes_0)
+    da, db, dc, dd = dims
+    basis_r, basis_l = _extract_2v2_slice_bases_mod_p(arr, dims, p)
+
+    right_info: dict[str, Any] = (
+        _analyze_square_cut_compression_algebra_mod_p(
+            basis_r,
+            dc,
+            p,
+            max_search_states=max_search_states,
+            max_projective_vectors=max_projective_vectors,
+        )
+        if dc == dd
+        else {"is_square": False, "dims": (dc, dd)}
+    )
+    left_info: dict[str, Any] = (
+        _analyze_square_cut_compression_algebra_mod_p(
+            basis_l,
+            da,
+            p,
+            max_search_states=max_search_states,
+            max_projective_vectors=max_projective_vectors,
+        )
+        if da == db
+        else {"is_square": False, "dims": (da, db)}
+    )
+    return {
+        "cut": (row_modes, col_modes),
+        "p": p,
+        "dims": dims,
+        "cut_rank": len(basis_r),
+        "right": right_info,
+        "left": left_info,
+    }
+
+
+def balanced_2v2_obstruction_report_mod_p(
+    t_left: IntegralStructureTensor,
+    t_right: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    *,
+    cuts: Sequence[tuple[tuple[int, int], tuple[int, int]]] = BALANCED_2V2_CUTS,
+    max_subspace_states: int = 16384,
+    max_radical_states: int = 4096,
+) -> dict[str, Any]:
+    """Run the full 2|2 cut-rank, product bond-dimension, merged-leg cut-subspace, cut-radical,
+    and all-power compression-algebra obstruction suite comparing two order-4 tensors `t_left` and `t_right`.
+    """
+    per_cut: dict[str, dict[str, Any]] = {}
+    separated = False
+    merged_leg_cuts: list[str] = []
+    restriction_obstructions: list[dict[str, Any]] = []
+    all_power_cuts: list[dict[str, Any]] = []
+    all_power_directions: set[str] = set()
+
+    for cut in cuts:
+        row_modes, col_modes, _ = _normalize_2v2_cut(cut)
+        cut_key = f"{row_modes}|{col_modes}"
+
+        pb_l = balanced_2v2_product_bond_profile_mod_p(t_left, axis_indices, p, cut=cut)
+        pb_r = balanced_2v2_product_bond_profile_mod_p(t_right, axis_indices, p, cut=cut)
+
+        sp_l = balanced_2v2_cut_subspace_profile_mod_p(
+            t_left, axis_indices, p, cut=cut, max_subspace_states=max_subspace_states
+        )
+        sp_r = balanced_2v2_cut_subspace_profile_mod_p(
+            t_right, axis_indices, p, cut=cut, max_subspace_states=max_subspace_states
+        )
+
+        rad_l = balanced_2v2_cut_radical_mod_p(
+            t_left, axis_indices, p, cut=cut, max_radical_states=max_radical_states
+        )
+        rad_r = balanced_2v2_cut_radical_mod_p(
+            t_right, axis_indices, p, cut=cut, max_radical_states=max_radical_states
+        )
+
+        comp_l = balanced_2v2_cut_compression_algebra_mod_p(
+            t_left, axis_indices, p, cut=cut, max_search_states=max_subspace_states
+        )
+        comp_r = balanced_2v2_cut_compression_algebra_mod_p(
+            t_right, axis_indices, p, cut=cut, max_search_states=max_subspace_states
+        )
+
+        # Restriction obstructions (monotone under unconstrained T' <=_{F_p} T)
+        for metric_name, val_l, val_r in [
+            ("cut_rank", pb_l["cut_rank"], pb_r["cut_rank"]),
+            ("max_bond_dim_right", pb_l["max_bond_dim_right"], pb_r["max_bond_dim_right"]),
+            ("max_bond_dim_left", pb_l["max_bond_dim_left"], pb_r["max_bond_dim_left"]),
+        ]:
+            if val_l > val_r:
+                restriction_obstructions.append(
+                    {
+                        "cut": cut_key,
+                        "metric": metric_name,
+                        "left_value": val_l,
+                        "right_value": val_r,
+                        "conclusion": "left_not_restrictable_from_right",
+                    }
+                )
+            elif val_r > val_l:
+                restriction_obstructions.append(
+                    {
+                        "cut": cut_key,
+                        "metric": metric_name,
+                        "left_value": val_l,
+                        "right_value": val_r,
+                        "conclusion": "right_not_restrictable_from_left",
+                    }
+                )
+
+        # Merged-leg separation flags
+        subsp_sep = (
+            (sp_l["right_subspace_profile"] is not None and sp_l["right_subspace_profile"] != sp_r["right_subspace_profile"])
+            or (sp_l["left_subspace_profile"] is not None and sp_l["left_subspace_profile"] != sp_r["left_subspace_profile"])
+        )
+        rad_sep = (
+            (rad_l["right"]["computed"] and rad_r["right"]["computed"] and rad_l["right"]["radical_dim"] != rad_r["right"]["radical_dim"])
+            or (rad_l["left"]["computed"] and rad_r["left"]["computed"] and rad_l["left"]["radical_dim"] != rad_r["left"]["radical_dim"])
+        )
+        prod_sep = (
+            pb_l["right_profile"] != pb_r["right_profile"]
+            or pb_l["left_profile"] != pb_r["left_profile"]
+            or pb_l["cut_rank"] != pb_r["cut_rank"]
+        )
+
+        # All-power N >= 1 compression dichotomy
+        cut_all_power = False
+        for side in ("left", "right"):
+            cl = comp_l[side]
+            cr = comp_r[side]
+            if not (cl.get("is_square") and cr.get("is_square")):
+                continue
+            if cl.get("is_full_matrix_algebra") and cr.get("is_square_reducible"):
+                all_power_cuts.append(
+                    {
+                        "cut": cut_key,
+                        "side": side,
+                        "dim_n": cl["dim_n"],
+                        "full_matrix_algebra_side": "left_tensor",
+                        "reducible_side": "right_tensor",
+                        "reducible_compression_dim": cr["compression_subspace_dim"],
+                    }
+                )
+                all_power_directions.add("left_full_right_reducible")
+                cut_all_power = True
+            elif cr.get("is_full_matrix_algebra") and cl.get("is_square_reducible"):
+                all_power_cuts.append(
+                    {
+                        "cut": cut_key,
+                        "side": side,
+                        "dim_n": cr["dim_n"],
+                        "full_matrix_algebra_side": "right_tensor",
+                        "reducible_side": "left_tensor",
+                        "reducible_compression_dim": cl["compression_subspace_dim"],
+                    }
+                )
+                all_power_directions.add("right_full_left_reducible")
+                cut_all_power = True
+
+        if subsp_sep or rad_sep or cut_all_power or pb_l["cut_rank"] != pb_r["cut_rank"]:
+            merged_leg_cuts.append(cut_key)
+        if prod_sep or subsp_sep or rad_sep or cut_all_power:
+            separated = True
+
+        per_cut[cut_key] = {
+            "cut_rank": (pb_l["cut_rank"], pb_r["cut_rank"]),
+            "product_bond_separated": prod_sep,
+            "subspace_profile_separated": subsp_sep,
+            "radical_separated": rad_sep,
+            "all_power_compression_separated": cut_all_power,
+            "left_product_bond": pb_l,
+            "right_product_bond": pb_r,
+            "left_subspace": sp_l,
+            "right_subspace": sp_r,
+            "left_radical": {
+                "right_dim": rad_l["right"]["radical_dim"],
+                "left_dim": rad_l["left"]["radical_dim"],
+                "right_is_inv": rad_l["right"]["is_square_invertibility_radical"],
+                "left_is_inv": rad_l["left"]["is_square_invertibility_radical"],
+            },
+            "right_radical": {
+                "right_dim": rad_r["right"]["radical_dim"],
+                "left_dim": rad_r["left"]["radical_dim"],
+                "right_is_inv": rad_r["right"]["is_square_invertibility_radical"],
+                "left_is_inv": rad_r["left"]["is_square_invertibility_radical"],
+            },
+            "left_compression_algebra": comp_l,
+            "right_compression_algebra": comp_r,
+        }
+
+    all_6_oriented = len(cuts) == 3 and len(all_power_cuts) == 6 and len(all_power_directions) == 1
+
+    # Equal-power N >= 1 border-restriction (degeneration) and Z-restriction certificates:
+    # Because square-reducibility (M(U) <= W with 0 < dim U = dim W < n) is Zariski-closed
+    # (equivalently preserved under DVR saturation over R = K[[eps]]) and equal square dimensions
+    # force A_a(eps), A_b(eps) in GL_{n^N}(F), full-matrix-algebra CANNOT degenerate from square-reducible!
+    all_power_border_obstructions: list[dict[str, Any]] = []
+    for hit in all_power_cuts:
+        full_side = hit["full_matrix_algebra_side"]
+        all_power_border_obstructions.append(
+            {
+                "cut": hit["cut"],
+                "side": hit["side"],
+                "dim_n": hit["dim_n"],
+                "conclusion": (
+                    "left_tensor_all_power_not_degenerable_from_right_tensor"
+                    if full_side == "left_tensor"
+                    else "right_tensor_all_power_not_degenerable_from_left_tensor"
+                ),
+                "implies_z_non_restriction_all_n": True,
+                "field_scope": f"all_extensions_of_F_{p}_including_algebraic_closure",
+            }
+        )
+
+    return {
+        "p": p,
+        "separated": separated,
+        "unconstrained_gl4_non_isomorphic": separated,
+        "merged_leg_non_isomorphic_cuts": merged_leg_cuts,
+        "restriction_obstructions": restriction_obstructions,
+        "all_power_non_isomorphic_cuts": all_power_cuts,
+        "all_power_border_restriction_obstructions": all_power_border_obstructions,
+        "all_6_oriented_cuts_all_power": all_6_oriented,
+        "per_cut": per_cut,
+    }
+
+
+def _bipartition_index_for_2v2_cut(cut: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]]) -> int:
+    """Map a 1-indexed balanced 2|2 cut to its index (4, 5, or 6) in `ORDER4_BIPARTITIONS`."""
+    row_modes, col_modes, _ = _normalize_2v2_cut(cut)
+    target = frozenset((frozenset(m - 1 for m in row_modes), frozenset(m - 1 for m in col_modes)))
+    for idx in (4, 5, 6):
+        a_m, b_m = ORDER4_BIPARTITIONS[idx]
+        if frozenset((frozenset(a_m), frozenset(b_m))) == target:
+            return idx
+    raise ValueError(f"Cut {cut!r} is not one of the three balanced 2|2 cuts.")
+
+
+def balanced_2v2_two_cut_coupling_mod_p(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    p: int,
+    *,
+    cut1: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 2), (3, 4)),
+    cut2: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 3), (2, 4)),
+    compute_joint_product_bonds: bool = True,
+) -> dict[str, Any]:
+    """Simultaneously evaluate two distinct balanced 2|2 cuts `C_1 = (a,b)|(c,d)` and
+    `C_2 = (a,c)|(b,d)` (mirroring Figure 2.3's space-cut vs. time-cut geometry), zero floats:
+
+      1. `cut1_rank`, `cut2_rank`: exact flattening ranks across both cuts.
+      2. `shared_mode_triple_rank_profile`: over all nonzero `u_a in F_p^{d_a} \\ {0}` on the
+         shared mode `a`, records the simultaneous triple of flattening ranks
+         `(rk_{b|cd}(T_{u_a}), rk_{c|bd}(T_{u_a}), rk_{d|bc}(T_{u_a}))` of the order-3 slice `T_{u_a}`
+         (strictly GL^4-invariant; couples all 3 cuts simultaneously).
+      3. `joint_product_bond_profile` & `pareto_max_bond_pairs`: over all nonzero `(u_a, u_b, u_c)`,
+         pairs `(rk(M_{C_1}(u_a otimes u_b)), rk(M_{C_2}(u_a otimes u_c)))` anchored on the SAME
+         `u_a`! The Pareto frontier of achievable pairs `(r_1, r_2)` is strictly monotone under
+         arbitrary unconstrained linear restriction `T' <=_{F_p} T`.
+    """
+    r1, c1, _ = _normalize_2v2_cut(cut1)
+    r2, c2, _ = _normalize_2v2_cut(cut2)
+    if frozenset((frozenset(r1), frozenset(c1))) == frozenset((frozenset(r2), frozenset(c2))):
+        raise ValueError("cut1 and cut2 must be two DISTINCT balanced 2|2 cuts.")
+
+    # Orient cut2 so r1 and r2 share exactly one mode `a`, with c1 and c2 sharing opposite mode `d`
+    s_r1, s_r2, s_c2 = set(r1), set(r2), set(c2)
+    if len(s_r1 & s_r2) != 1:
+        r2, c2 = c2, r2
+        s_r2, s_c2 = set(r2), set(c2)
+    shared_a = next(iter(s_r1 & s_r2))
+    only_b = next(iter(s_r1 - {shared_a}))
+    only_c = next(iter(s_r2 - {shared_a}))
+    opp_d = next(iter(set(c1) & s_c2))
+    modes_0 = (shared_a - 1, only_b - 1, only_c - 1, opp_d - 1)
+
+    arr, dims = _extract_order4_mod_p_array(tensor, axis_indices, p, modes_0)
+    da, db, dc, dd = dims
+
+    # Exact ranks of C_1 = (a,b)|(c,d) and C_2 = (a,c)|(b,d)
+    basis_c1, _ = _extract_2v2_slice_bases_mod_p(arr, dims, p)
+    cut1_rank = len(basis_c1)
+    # Permute arr from (a,b,c,d) to (a,c,b,d) for cut2 rank
+    arr_c2 = [[[[arr[ia][ib][ic][id_] for id_ in range(dd)] for ib in range(db)] for ic in range(dc)] for ia in range(da)]
+    basis_c2, _ = _extract_2v2_slice_bases_mod_p(arr_c2, (da, dc, db, dd), p)
+    cut2_rank = len(basis_c2)
+
+    # 1. Shared-mode simultaneous order-3 slice triple-rank profile
+    triple_hist: Counter[tuple[int, int, int]] = Counter()
+    scale_a = p - 1
+    proj_a = _projective_vectors_mod_p(da, p)
+
+    # Precompute bitmask / dense slices per mode-a coordinate
+    for ua in proj_a:
+        # Order-3 slice S[ib][ic][id]
+        sl = [[[0] * dd for _ in range(dc)] for _ in range(db)]
+        for ia, ca in enumerate(ua):
+            if ca == 0:
+                continue
+            ta = arr[ia]
+            for ib in range(db):
+                for ic in range(dc):
+                    for id_ in range(dd):
+                        if ta[ib][ic][id_]:
+                            sl[ib][ic][id_] = (sl[ib][ic][id_] + ca * ta[ib][ic][id_]) % p
+
+        if p == 2:
+            # Mode b vs (c, d)
+            m_b = [
+                sum(((sl[ib][ic][id_] & 1) << (ic * dd + id_)) for ic in range(dc) for id_ in range(dd))
+                for ib in range(db)
+            ]
+            # Mode c vs (b, d)
+            m_c = [
+                sum(((sl[ib][ic][id_] & 1) << (ib * dd + id_)) for ib in range(db) for id_ in range(dd))
+                for ic in range(dc)
+            ]
+            # Mode d vs (b, c)
+            m_d = [
+                sum(((sl[ib][ic][id_] & 1) << (ib * dc + ic)) for ib in range(db) for ic in range(dc))
+                for id_ in range(dd)
+            ]
+            tr = (_gf2_bitmask_rank(m_b), _gf2_bitmask_rank(m_c), _gf2_bitmask_rank(m_d))
+        else:
+            m_b_fp = [[sl[ib][ic][id_] for ic in range(dc) for id_ in range(dd)] for ib in range(db)]
+            m_c_fp = [[sl[ib][ic][id_] for ib in range(db) for id_ in range(dd)] for ic in range(dc)]
+            m_d_fp = [[sl[ib][ic][id_] for ib in range(db) for ic in range(dc)] for id_ in range(dd)]
+            tr = (
+                rank_mod_p(flint.nmod_mat(m_b_fp, p), p) if db and dc and dd else 0,
+                rank_mod_p(flint.nmod_mat(m_c_fp, p), p) if db and dc and dd else 0,
+                rank_mod_p(flint.nmod_mat(m_d_fp, p), p) if db and dc and dd else 0,
+            )
+        triple_hist[tr] += scale_a
+
+    # 2. Simultaneous two-cut product-bond coupling anchored on shared mode a:
+    # For each nonzero u_a, compute the distributions of rk(M_{C1}(u_a x u_b)) over u_b != 0
+    # and rk(M_{C2}(u_a x u_c)) over u_c != 0, then take their exact outer-product count!
+    # Notice: for fixed u_a, u_b and u_c vary independently, so computing both 1D histograms
+    # per u_a gives the EXACT 3-variable joint histogram over ALL (u_a, u_b, u_c) in O(p^{da} (p^{db} + p^{dc}))!
+    joint_hist: Counter[tuple[int, int]] = Counter()
+    pareto_pairs: list[tuple[int, int]] = []
+    if compute_joint_product_bonds and da > 0 and db > 0 and dc > 0:
+        if p == 2:
+            for ua_mask in range(1, 1 << da):
+                # Contract mode a -> S[ib][ic][id] as bitmasks
+                # For C1: rows indexed by ic (dd-bit), per ib
+                s_c1 = [[0] * dc for _ in range(db)]
+                # For C2: rows indexed by ib (dd-bit), per ic
+                s_c2 = [[0] * db for _ in range(dc)]
+                for ia in range(da):
+                    if (ua_mask >> ia) & 1:
+                        ta = arr[ia]
+                        for ib in range(db):
+                            for ic in range(dc):
+                                row_mask = 0
+                                for id_ in range(dd):
+                                    if ta[ib][ic][id_] & 1:
+                                        row_mask |= 1 << id_
+                                if row_mask:
+                                    s_c1[ib][ic] ^= row_mask
+                                    s_c2[ic][ib] ^= row_mask
+
+                h1: Counter[int] = Counter()
+                cur1 = [0] * dc
+                prev_g = 0
+                for step in range(1, 1 << db):
+                    g = step ^ (step >> 1)
+                    bit = (g ^ prev_g).bit_length() - 1
+                    sb = s_c1[bit]
+                    for ic in range(dc):
+                        cur1[ic] ^= sb[ic]
+                    h1[_gf2_bitmask_rank(cur1)] += 1
+                    prev_g = g
+
+                h2: Counter[int] = Counter()
+                cur2 = [0] * db
+                prev_g = 0
+                for step in range(1, 1 << dc):
+                    g = step ^ (step >> 1)
+                    bit = (g ^ prev_g).bit_length() - 1
+                    sc = s_c2[bit]
+                    for ib in range(db):
+                        cur2[ib] ^= sc[ib]
+                    h2[_gf2_bitmask_rank(cur2)] += 1
+                    prev_g = g
+
+                for k1, v1 in h1.items():
+                    for k2, v2 in h2.items():
+                        joint_hist[(k1, k2)] += v1 * v2
+        else:
+            proj_b = _projective_vectors_mod_p(db, p)
+            proj_c = _projective_vectors_mod_p(dc, p)
+            scale_3 = (p - 1) ** 3
+            for ua in proj_a:
+                sl = [[[0] * dd for _ in range(dc)] for _ in range(db)]
+                for ia, ca in enumerate(ua):
+                    if ca == 0:
+                        continue
+                    ta = arr[ia]
+                    for ib in range(db):
+                        for ic in range(dc):
+                            for id_ in range(dd):
+                                if ta[ib][ic][id_]:
+                                    sl[ib][ic][id_] = (sl[ib][ic][id_] + ca * ta[ib][ic][id_]) % p
+
+                h1_fp: Counter[int] = Counter()
+                for ub in proj_b:
+                    mat1 = [[0] * dd for _ in range(dc)]
+                    for ib, cb in enumerate(ub):
+                        if cb == 0:
+                            continue
+                        for ic in range(dc):
+                            for id_ in range(dd):
+                                if sl[ib][ic][id_]:
+                                    mat1[ic][id_] = (mat1[ic][id_] + cb * sl[ib][ic][id_]) % p
+                    h1_fp[rank_mod_p(flint.nmod_mat(mat1, p), p) if dc and dd else 0] += 1
+
+                h2_fp: Counter[int] = Counter()
+                for uc in proj_c:
+                    mat2 = [[0] * dd for _ in range(db)]
+                    for ic, cc in enumerate(uc):
+                        if cc == 0:
+                            continue
+                        for ib in range(db):
+                            for id_ in range(dd):
+                                if sl[ib][ic][id_]:
+                                    mat2[ib][id_] = (mat2[ib][id_] + cc * sl[ib][ic][id_]) % p
+                    h2_fp[rank_mod_p(flint.nmod_mat(mat2, p), p) if db and dd else 0] += 1
+
+                for k1, v1 in h1_fp.items():
+                    for k2, v2 in h2_fp.items():
+                        joint_hist[(k1, k2)] += v1 * v2 * scale_3
+
+        # Compute exact maximal Pareto envelope of achievable (r_1, r_2) pairs
+        achieved = sorted(joint_hist.keys())
+        for pair in achieved:
+            if not any(
+                (other[0] >= pair[0] and other[1] >= pair[1] and other != pair)
+                for other in achieved
+            ):
+                pareto_pairs.append(pair)
+
+    return {
+        "cut1": ((shared_a, only_b), (only_c, opp_d)),
+        "cut2": ((shared_a, only_c), (only_b, opp_d)),
+        "shared_mode": shared_a,
+        "opposite_mode": opp_d,
+        "p": p,
+        "cut1_rank": cut1_rank,
+        "cut2_rank": cut2_rank,
+        "shared_mode_triple_rank_profile": dict(sorted(triple_hist.items())),
+        "joint_product_bond_profile": dict(sorted(joint_hist.items())),
+        "pareto_max_bond_pairs": pareto_pairs,
+    }
+
+
+def balanced_2v2_two_cut_pareto_f2_sat(
+    tensor: IntegralStructureTensor,
+    axis_indices: Sequence[Sequence[int]],
+    *,
+    cut1: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 2), (3, 4)),
+    cut2: tuple[int, int] | tuple[tuple[int, int], tuple[int, int]] = ((1, 3), (2, 4)),
+    max_sum: int = 4,
+    timeout_sec: int = 15,
+    cadical_bin: str | Path | None = None,
+) -> dict[str, Any]:
+    """Compute the exact F_2 simultaneous two-cut rank tradeoff Pareto frontier via native CaDiCaL SAT:
+        Phi_{C_1, C_2}(T) = { (r_1, r_2) : r_1 + r_2 <= max_sum,
+                              exists X, Y with T = X + Y, rk_{C_1}(X) <= r_1, rk_{C_2}(Y) <= r_2 }.
+
+    Every SAT witness is independently verified over F_2 in pure Python.
+    Strictly monotone under arbitrary unconstrained linear restriction `T' <=_{F_2} T`:
+    `T' <=_{F_2} T  ==>  Phi_{C_1, C_2}(T) <= Phi_{C_1, C_2}(T')` and `min_two_cut_sum(T') <= min_two_cut_sum(T)`.
+    """
+    t0 = time.perf_counter_ns()
+    idx1 = _bipartition_index_for_2v2_cut(cut1)
+    idx2 = _bipartition_index_for_2v2_cut(cut2)
+    if idx1 == idx2:
+        raise ValueError("cut1 and cut2 must be two DISTINCT balanced 2|2 cuts.")
+
+    dense = order4_dense_f2(tensor, axis_indices)
+    sat_pairs: list[tuple[int, int]] = []
+    unsat_pairs: list[tuple[int, int]] = []
+    timeout_pairs: list[tuple[int, int]] = []
+    min_sum: int | None = None
+    min_witness: dict[str, Any] | None = None
+
+    for total in range(max_sum + 1):
+        for r1 in range(total + 1):
+            r2 = total - r1
+            # Skip dominated pairs that are already implied by a strictly smaller SAT pair
+            if any(sr1 <= r1 and sr2 <= r2 for sr1, sr2 in sat_pairs):
+                sat_pairs.append((r1, r2))
+                continue
+            counts = [0] * 7
+            counts[idx1] = r1
+            counts[idx2] = r2
+            st, wit = _check_order4_partition_signature_f2_sat(
+                dense, counts, timeout_sec=timeout_sec, cadical_bin=cadical_bin
+            )
+            if st == "SAT" and wit is not None:
+                sat_pairs.append((r1, r2))
+                if min_sum is None:
+                    min_sum = total
+                    min_witness = wit
+            elif st == "UNSAT":
+                unsat_pairs.append((r1, r2))
+            else:
+                timeout_pairs.append((r1, r2))
+
+    pareto_min: list[tuple[int, int]] = [
+        p_pair
+        for p_pair in sorted(sat_pairs)
+        if not any((o[0] <= p_pair[0] and o[1] <= p_pair[1] and o != p_pair) for o in sat_pairs)
+    ]
+
+    return {
+        "cut1": _normalize_2v2_cut(cut1)[:2],
+        "cut2": _normalize_2v2_cut(cut2)[:2],
+        "max_sum_tested": max_sum,
+        "min_two_cut_sum": min_sum,
+        "lower_bound": (max_sum + 1) if (min_sum is None and not timeout_pairs) else min_sum,
+        "pareto_min_pairs": pareto_min,
+        "unsat_pairs": unsat_pairs,
+        "timeout_pairs": timeout_pairs,
+        "min_witness": min_witness,
         "elapsed_ms": int((time.perf_counter_ns() - t0) // 1_000_000),
     }

@@ -132,3 +132,43 @@ def test_nilplie_certify_cli_emits_pure_kernel_lean4(tmp_path: Path) -> None:
             "NilplieCert.Sunflower5Standalone.sep_no_mod2_rank_preserving_equiv",
         ],
     )
+
+
+@pytest.mark.skipif(
+    shutil.which("lean") is None or shutil.which("leanchecker") is None,
+    reason="Lean 4 / leanchecker not installed on PATH",
+)
+def test_v050_textbook_bridge_and_standalone_paranoid_verifier() -> None:
+    """Verify v0.5.0 upgrades:
+    1. Zero-Lake standalone `lean -o` + `LEAN_PATH` + `--paranoid` multi-kernel replay.
+    2. `NilplieCert.Prelude` TextbookBridge semantic soundness theorems (`toDense_sparseMul`,
+       `TrivialSNFRightInvCert.dense_right_inv`, `TrivialSNFFactorizationCert.dense_sound`,
+       `ExtendedSNFCert.dense_sound`) strictly within the 3-axiom allowlist.
+    """
+    from nilplie.certificates import emit_graph_cert_standalone, verify_lean_cert_code
+
+    code, thms = emit_graph_cert_standalone(
+        "Bw", include_h2_neg2=True, prime=3, module_name="K3BridgeCheck"
+    )
+    bridge_thms = [
+        *thms,
+        "NilplieCert.toDense_sparseMul",
+        "NilplieCert.isIdentityMat_toDense",
+        "NilplieCert.isZeroMat_toDense",
+        "NilplieCert.isDiagMat_toDense",
+        "NilplieCert.TrivialSNFRightInvCert.dense_right_inv",
+        "NilplieCert.TrivialSNFFactorizationCert.dense_sound",
+        "NilplieCert.ExtendedSNFCert.dense_sound",
+    ]
+    res = verify_lean_cert_code(
+        code,
+        bridge_thms,
+        module_name="K3BridgeCheck",
+        use_lake=False,
+        paranoid=True,
+    )
+    assert res["ok"] is True
+    assert res["build_mode"] == "standalone_olean"
+    assert res["leanchecker_fresh_ok"] is True
+    assert res["paranoid"] is True
+    assert set(res["axioms_used"]).issubset(ALLOWED_AXIOMS)  # type: ignore[arg-type]

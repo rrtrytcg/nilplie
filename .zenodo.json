@@ -1,12 +1,13 @@
 {
-  "title": "nilplie v0.4.0: Exact Order-4 Partition Rank, Borel-Iwasawa & H_r Rigidity, Parametric Family Auto-Refutation Bundles, and Zero-Dep Lean 4 Certificates",
+  "title": "nilplie v0.5.0: Balanced 2|2 Cut-Channel Obstructions, Dense-Matrix Lean 4 TextbookBridge, and Zero-Lake Multi-Kernel Auto-Refutation",
   "upload_type": "software",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "MIT",
   "creators": [
     {
       "name": "Menet, Julien",
-      "affiliation": "Independent researcher, Singapore"
+      "affiliation": "Independent researcher, Singapore",
+      "orcid": "0009-0004-7610-0611"
     }
   ],
   "keywords": [
@@ -25,5 +26,5 @@
     "Lean 4",
     "exact arithmetic"
   ],
-  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.4.0 adds: (1) exact order-4 partition-rank probes (`partition_rank.py`) including the mod-p 2-shadow defect classifier reproducing 2,177/2,177 k=3 hypergraphs (48 balanced-2|2-caught vs. 159 7-flattening-blind) in 1.24 s without SNFs, unconstrained GL_{n_1} x GL_{n_2} x GL_{n_3} x GL_{n_4} 4-partite contraction invariants separating all 22/22 (m<=6) and 60/60 (m<=8) Tier-3 twists, exact integer Lovett analytic-rank lower bounds, shifted (Borel-Iwasawa) rigidity testing, complete balanced-2|2 SNF classification on H_r (r>=3), and a native CaDiCaL F_2 SAT oracle proving prank_{F_2} = srank_{F_2} = 4 on both tensors of the minimal 6-layer-blind Tier-3 witness H3:5:0-1-2;0-1-3;0-2-4;1-3-4; (2) parametric symbolic dimension-family sweeping (`families.py`, `nilplie snipe --family`) across Plucker k-Lie (B_{k+2}, A_{k+5}), right Leibniz, omega-Lie, and Z_2-graded Lie superalgebras with pure-stdlib independent_verifier.py cross-checks and standalone REFUTATION_BUNDLE/ emission (witness.json, reproduce_standalone.py, zero-dep Lean 4.36.0 certificates, VERIFY.log), reproducing the exact (k+2, 3) Plucker threshold across B_4, B_5, B_6 with 5-kernel verified Lean receipts."
+  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.5.0 adds: (1) four zero-float balanced 2|2 cut-channel obstruction invariants (product-input bond profile, merged-leg cut-subspace rank distribution, max-rank translation radical, and compression-algebra dichotomy) plus simultaneous two-cut coupling and CaDiCaL F_2 two-cut Pareto frontiers (`partition_rank.py`, `test_2v2_cut_obstruction.py`); (2) zero-Lake standalone `lean -o` + `LEAN_PATH` compilation and `--paranoid` 5-kernel replay (`leanchecker --fresh`, `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron`) in `certificates.py` / `sniper.py` / `cli.py`; (3) pure-kernel zero-Mathlib dense-matrix `TextbookBridge` semantic soundness theorems in `NilplieCert.Prelude` (`toDense_sparseMul`, `isIdentityMat_toDense`, `isZeroMat_toDense`, `isDiagMat_toDense`, `TrivialSNFRightInvCert.dense_right_inv`, `TrivialSNFFactorizationCert.dense_sound`, `ExtendedSNFCert.dense_sound`, 107 kernel-checked theorems across 10 modules); and (4) bundled census verification datasets covering all 208 graphs on |V| <= 6, all 1,044 graphs on |V| = 7 (856/856 non-threshold delta >= 1 separated, giving 980/980 for |V| <= 7 together with 124/124 on |V| <= 6), all 12,346 graphs on |V| = 8 (including all 191/191 non-threshold delta >= 1 graphs with m <= 8 separated), and all 2,177 3-uniform hypergraphs on n <= 6. 50/50 pytest tests passing; ruff 0 errors. GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.5.0"
 }
