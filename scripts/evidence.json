@@ -1,0 +1,61 @@
+{
+  "checks": [
+    {
+      "argv": [
+        "python",
+        "-I",
+        "-B",
+        "-X",
+        "utf8",
+        "scripts/replay_exact.py"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "id": "EXACT_REPLAY",
+      "output_sha256_lf": "58fa68dce2c8ca91a713fd3ecf7b6edc744566a95e62ff1dc91e7bb12adc1301"
+    },
+    {
+      "argv": [
+        "python",
+        "-E",
+        "-B",
+        "-X",
+        "utf8",
+        "test_validator_mutants.py"
+      ],
+      "cwd": "meshugah",
+      "exit": 0,
+      "id": "MESHUGAH_MUTANTS",
+      "output_sha256_lf": "517ce41585b2d6e6efcfcd2be38ea0f5f5d9ef97721688ba70fe671a8c29e3f0"
+    },
+    {
+      "argv": [
+        "python",
+        "-E",
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "pytest",
+        "-q",
+        "tests/test_negative_controls.py"
+      ],
+      "cwd": ".",
+      "exit": 0,
+      "id": "NEGATIVE_CONTROLS",
+      "output_sha256_lf": "4ef4f57e9ec49a00a6255020095e1a0ed3cceb4c2297e49ac14d41b181d5545c"
+    }
+  ],
+  "files": {
+    "meshugah/meshugah_v0_1_5.schema.json": "bb592e16385dde6d25edc13c3f18825a4477465d917306272cb0fb90d5a4543c",
+    "meshugah/predicates.py": "66843dd9581868c14eb83e77f2caf0a01b42df49aae9355ff90965da7f9e3f5e",
+    "meshugah/test_validator_mutants.py": "efad3d9d5d626c1af7d2bb456dad6124fc1d6032ba327edea4e494837c9fc2bf",
+    "meshugah/validate_certificate.py": "cde0535bcd5af2dccd736c95a34065d7d12dbbc35701e17d8008bfe50ecc616b",
+    "scripts/EXPECTED.txt": "58fa68dce2c8ca91a713fd3ecf7b6edc744566a95e62ff1dc91e7bb12adc1301",
+    "scripts/LEDGER.md": "d556256f3cf23f201d62df28ff1cede4dd19e5aa1454d55aa77693ae17102444",
+    "scripts/replay_exact.py": "3e099f07d4f4acd6d834b94f2b01bcd26219c49066bbba573785882a382d2a9b",
+    "scripts/verify_manifest.py": "bca3e5f4196c282b1692fa3221a34d8e29113119d1b0a12cf1b87ef6338e213b",
+    "src/nilplie/necropotence/independent_verifier.py": "207e4ad23e702de370d0625feb512766179c9bb76b03e9ce28d30e86955bf018"
+  },
+  "version": "nilplie-main"
+}

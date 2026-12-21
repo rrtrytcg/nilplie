@@ -1,0 +1,7 @@
+Control 3x3 perm-det mod 7  rank=3  det=5
+K2 QCent vs Comm  F2=(6,4)  F3=(4,4)  Q=(4,4)
+K3 d2_-2  30x36  nnz=63  rank(F2,F3,F5)=(30,27,30)  nullity_Q=6
+Sunflower5  2v2_flat_F2=(6, 6, 6)  std_slice={0: 1, 3: 2, 5: 1}  tw_slice={0: 1, 3: 1, 5: 2}
+Plucker B4(k=2)  Jacobi=OK  Pure=(13,13,13)  QDer=(12,10,10)  E00_sep=OK at p=(2,3,5)
+Bivariate Z[A,B] Sylvester  disc and 256*disc^2 exact
+PASS  all listed exact finite checks
