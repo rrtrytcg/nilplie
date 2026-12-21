@@ -61,7 +61,7 @@ nilplie snipe --family plucker_bk2 --claim qder_eq_pure --min-n 4 --max-n 6 \
 
 ## Citation
 
-Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenodo.25403231`](https://doi.org/10.5281/zenodo.25403231)** (previous snapshots: `v0.4.0` at [`10.5281/zenodo.25438413`](https://doi.org/10.5281/zenodo.25438413), `v0.3.0` at [`10.5281/zenodo.25403934`](https://doi.org/10.5281/zenodo.25403934), `v0.2.0` at [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)).
+Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenodo.25403231`](https://doi.org/10.5281/zenodo.25403231)** (v0.5.0 Version DOI: [`10.5281/zenodo.25473798`](https://doi.org/10.5281/zenodo.25473798); previous snapshots: `v0.4.0` at [`10.5281/zenodo.25438413`](https://doi.org/10.5281/zenodo.25438413), `v0.3.0` at [`10.5281/zenodo.25403934`](https://doi.org/10.5281/zenodo.25403934), `v0.2.0` at [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)).
 
 ```bibtex
 @software{menet2026nilplie,
