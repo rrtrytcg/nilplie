@@ -119,3 +119,6 @@ import NilplieCert
 #print axioms NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion
 #print axioms NilplieCert.HomologyBridge.k3_char3_live_torsion
 #print axioms NilplieCert.HomologyBridge.k4_char3_live_torsion
+#print axioms NilplieCert.HomologyBridge.gerstenhaber_cohom_ne_zero
+#print axioms NilplieCert.HomologyBridge.q6_obs_Z_live_cohom_ne_zero
+#print axioms NilplieCert.HomologyBridge.q6_obs_F2_live_cohom_ne_zero

@@ -2,6 +2,8 @@ import NilplieCert.Prelude
 import NilplieCert.Homology
 import NilplieCert.K3Char3Cert
 import NilplieCert.K4Char3Cert
+import NilplieCert.RefuteQ6ObsZ
+import NilplieCert.RefuteQ6ObsF2
 
 /-!
 # HomologyBridge: Live Instantiation of `NilplieCert.Homology` on Extended SNF Certs
@@ -429,5 +431,149 @@ theorem k4_char3_live_torsion :
   extendedSNF_bockstein_p_torsion
     K4Char3Cert.d2_neg2_extended_snf (p := 3) (k := 175)
     (by omega) (by omega) (by omega) (by decide)
+
+-- ============================================================================
+-- Section 5: Live Gerstenhaber Obstruction -> `[Sq(c)] ≠ 0 ∈ H^3` in `CCohom`
+-- ============================================================================
+
+def abInt : AbGrp Int where
+  zero := 0
+  add a b := a + b
+  neg a := -a
+  add_comm := Int.add_comm
+  add_assoc := Int.add_assoc
+  zero_add := Int.zero_add
+  add_neg := Int.add_right_neg
+
+/-- **Live `GerstenhaberObstructionCert` (over `ℤ`) → `cohomClass_ne_zero_of_pairing` Bridge:**
+    Given ANY verified integral `GerstenhaberObstructionCert 0 d nrows3 ncols2 d2 cCol sqCol lamRow`,
+    the exact primary Gerstenhaber square `Sq(c)` represents a **nonzero cohomology class**
+    `[Sq(c)] ≠ 0 ∈ H^2(0 → Z^{ncols2} --d2--> Z^{nrows3} → 0)` (which models
+    `[Sq(c)] ≠ 0 ∈ H^3_CE(g, g)` inside `NilplieCert.Homology.CCohom`)! -/
+theorem gerstenhaber_cohom_ne_zero
+    {d nrows3 ncols2 : Nat} {d2 cCol sqCol lamRow : SparseMat}
+    (cert : GerstenhaberObstructionCert 0 d nrows3 ncols2 d2 cCol sqCol lamRow) :
+    let K := twoTermComplex (toDense (m := nrows3) (n := ncols2) d2)
+    let sq : CCocycle K 2 := ⟨fun i => toDense (m := nrows3) (n := 1) sqCol i ⟨0, by omega⟩, rfl⟩
+    ccohomClass K sq ≠ (ccohomAbGrp K 2).zero := by
+  let d2d := toDense (m := nrows3) (n := ncols2) d2
+  let sqd := toDense (m := nrows3) (n := 1) sqCol
+  let lamd := toDense (m := 1) (n := nrows3) lamRow
+  let K := twoTermComplex d2d
+  let lamRowVec : Fin nrows3 → Int := fun i => lamd ⟨0, by omega⟩ i
+  let lam : AbHom (K.ab 2) abInt :=
+    { toFun := fun v => finSumInt (fun i => lamRowVec i * v i)
+      map_add := fun x y => by
+        change finSumInt (fun i => lamRowVec i * (x i + y i)) =
+          finSumInt (fun i => lamRowVec i * x i) + finSumInt (fun i => lamRowVec i * y i)
+        have h : (fun i => lamRowVec i * (x i + y i)) =
+            fun i => lamRowVec i * x i + lamRowVec i * y i :=
+          funext fun i => Int.mul_add _ _ _
+        rw [h]
+        exact finSumInt_add _ _ }
+  have hvanish : ∀ w : K.C (2 - 1), lam.toFun ((K.dIn 2).toFun w) = abInt.zero := by
+    intro w
+    let wVec : Fin ncols2 → Int := w
+    change matVec lamd (matVec d2d wVec) ⟨0, by omega⟩ = 0
+    rw [matVec_mul]
+    have hzero : denseMul lamd d2d = fun _ _ => 0 := by
+      funext a b
+      have h1 := toDense_sparseMul lamRow d2 cert.validLam cert.validD2 a b
+      rw [← h1]
+      exact isZeroMat_toDense (sparseMul lamRow d2) cert.lam_annihilates_im a b
+    rw [hzero]
+    change finSumInt (fun j => (0 : Int) * wVec j) = 0
+    have hz : (fun j => (0 : Int) * wVec j) = fun _ => 0 := funext fun j => Int.zero_mul _
+    rw [hz]
+    exact finSumInt_zero
+  have hnonzero : lam.toFun (fun i => sqd i ⟨0, by omega⟩) ≠ abInt.zero := by
+    have h1 := toDense_sparseMul lamRow sqCol cert.validLam cert.validSq ⟨0, by omega⟩ ⟨0, by omega⟩
+    have hne : matGet (sparseMul lamRow sqCol) 0 0 ≠ 0 := cert.pairing_nonzero
+    change denseMul lamd sqd ⟨0, by omega⟩ ⟨0, by omega⟩ ≠ 0
+    rw [← h1]
+    exact hne
+  exact cohomClass_ne_zero_of_pairing K 2 ⟨fun i => sqd i ⟨0, by omega⟩, rfl⟩ abInt lam hvanish hnonzero
+
+/-- **Live `q6` (over `ℤ`) Nonzero Gerstenhaber Obstruction Class `[Sq(c)] ≠ 0` in `CCohom`!** -/
+theorem q6_obs_Z_live_cohom_ne_zero :
+    let K := twoTermComplex (toDense (m := 120) (n := 90) RefuteQ6ObsZ.obs_d2)
+    let sq : CCocycle K 2 := ⟨fun i => toDense (m := 120) (n := 1) RefuteQ6ObsZ.obs_sq i ⟨0, by omega⟩, rfl⟩
+    ccohomClass K sq ≠ (ccohomAbGrp K 2).zero :=
+  gerstenhaber_cohom_ne_zero RefuteQ6ObsZ.refutation_obstructed_deformation
+
+private theorem q6_obs_F2_lam_d2_even :
+    ∀ k : Fin 90,
+      (toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2 ⟨0, by omega⟩ k +
+       toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2 ⟨1, by omega⟩ k +
+       toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2 ⟨8, by omega⟩ k +
+       toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2 ⟨15, by omega⟩ k +
+       toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2 ⟨27, by omega⟩ k +
+       toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2 ⟨63, by omega⟩ k) % 2 = 0 := by
+  decide
+
+/-- **Live `q6` (mod `2`) Nonzero Gerstenhaber Obstruction Class `[Sq(c)] ≠ 0` via `cohomClass_ne_zero_of_modP_pairing`!** -/
+theorem q6_obs_F2_live_cohom_ne_zero :
+    let K := twoTermComplex (toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2)
+    let sq : CCocycle K 2 := ⟨fun i => toDense (m := 120) (n := 1) RefuteQ6ObsF2.obs_sq i ⟨0, by omega⟩, rfl⟩
+    ccohomClass K sq ≠ (ccohomAbGrp K 2).zero := by
+  let d2d := toDense (m := 120) (n := 90) RefuteQ6ObsF2.obs_d2
+  let sqd := toDense (m := 120) (n := 1) RefuteQ6ObsF2.obs_sq
+  let K := twoTermComplex d2d
+  -- Support of `RefuteQ6ObsF2.obs_lam` is exactly `{0, 1, 8, 15, 27, 63}` (all entries `1`).
+  let lam : AbHom (K.ab 2) abInt :=
+    { toFun := fun v =>
+        v ⟨0, by omega⟩ + v ⟨1, by omega⟩ + v ⟨8, by omega⟩ +
+        v ⟨15, by omega⟩ + v ⟨27, by omega⟩ + v ⟨63, by omega⟩
+      map_add := fun x y => by
+        change (x ⟨0, by omega⟩ + y ⟨0, by omega⟩) + (x ⟨1, by omega⟩ + y ⟨1, by omega⟩) +
+               (x ⟨8, by omega⟩ + y ⟨8, by omega⟩) + (x ⟨15, by omega⟩ + y ⟨15, by omega⟩) +
+               (x ⟨27, by omega⟩ + y ⟨27, by omega⟩) + (x ⟨63, by omega⟩ + y ⟨63, by omega⟩) =
+               (x ⟨0, by omega⟩ + x ⟨1, by omega⟩ + x ⟨8, by omega⟩ +
+                x ⟨15, by omega⟩ + x ⟨27, by omega⟩ + x ⟨63, by omega⟩) +
+               (y ⟨0, by omega⟩ + y ⟨1, by omega⟩ + y ⟨8, by omega⟩ +
+                y ⟨15, by omega⟩ + y ⟨27, by omega⟩ + y ⟨63, by omega⟩)
+        omega }
+  let inSub : Int → Prop := fun x => (2 : Int) ∣ x
+  have hsum_dvd : ∀ {k : Nat} (f : Fin k → Int),
+      (∀ i, (2 : Int) ∣ f i) → (2 : Int) ∣ finSumInt f := by
+    intro k f hf
+    induction k with
+    | zero => exact ⟨0, rfl⟩
+    | succ m ih =>
+      simp only [finSumInt]
+      exact Int.dvd_add (hf 0) (ih (fun i => f i.succ) (fun i => hf i.succ))
+  have hvanish : ∀ w : K.C (2 - 1), inSub (lam.toFun ((K.dIn 2).toFun w)) := by
+    intro w
+    let wVec : Fin 90 → Int := w
+    have hlin : lam.toFun ((K.dIn 2).toFun w) =
+        finSumInt (fun j : Fin 90 =>
+          (d2d ⟨0, by omega⟩ j + d2d ⟨1, by omega⟩ j + d2d ⟨8, by omega⟩ j +
+           d2d ⟨15, by omega⟩ j + d2d ⟨27, by omega⟩ j + d2d ⟨63, by omega⟩ j) * wVec j) := by
+      change finSumInt (fun j => d2d ⟨0, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨1, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨8, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨15, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨27, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨63, by omega⟩ j * wVec j) = _
+      repeat rw [← finSumInt_add]
+      congr 1; funext j
+      repeat rw [Int.add_mul]
+    rw [hlin]
+    apply hsum_dvd
+    intro j
+    exact Int.dvd_mul_of_dvd_left (Int.dvd_of_emod_eq_zero (q6_obs_F2_lam_d2_even j))
+  have hnonzero : ¬ inSub (lam.toFun (fun i => sqd i ⟨0, by omega⟩)) := by
+    change ¬ (2 : Int) ∣
+      (sqd ⟨0, by omega⟩ ⟨0, by omega⟩ + sqd ⟨1, by omega⟩ ⟨0, by omega⟩ +
+       sqd ⟨8, by omega⟩ ⟨0, by omega⟩ + sqd ⟨15, by omega⟩ ⟨0, by omega⟩ +
+       sqd ⟨27, by omega⟩ ⟨0, by omega⟩ + sqd ⟨63, by omega⟩ ⟨0, by omega⟩)
+    have hval :
+        sqd ⟨0, by omega⟩ ⟨0, by omega⟩ + sqd ⟨1, by omega⟩ ⟨0, by omega⟩ +
+        sqd ⟨8, by omega⟩ ⟨0, by omega⟩ + sqd ⟨15, by omega⟩ ⟨0, by omega⟩ +
+        sqd ⟨27, by omega⟩ ⟨0, by omega⟩ + sqd ⟨63, by omega⟩ ⟨0, by omega⟩ = 1 := by decide
+    rw [hval]
+    omega
+  exact cohomClass_ne_zero_of_modP_pairing K 2
+    ⟨fun i => sqd i ⟨0, by omega⟩, rfl⟩ abInt lam inSub hvanish hnonzero
 
 end NilplieCert.HomologyBridge

@@ -274,3 +274,28 @@ example :
     (∀ u : K.C (2 - 1), w ≠ NilplieCert.Homology.abNSmul (K.ab (2 - 1)) 3 u) ∧
     NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
   NilplieCert.HomologyBridge.k4_char3_live_torsion
+
+-- 13. Live GerstenhaberObstructionCert -> [Sq(c)] ≠ 0 ∈ CCohom bridge pins.
+example {d nrows3 ncols2 : Nat} {d2 cCol sqCol lamRow : NilplieCert.SparseMat}
+    (cert : NilplieCert.GerstenhaberObstructionCert 0 d nrows3 ncols2 d2 cCol sqCol lamRow) :
+    let K := NilplieCert.HomologyBridge.twoTermComplex (NilplieCert.toDense (m := nrows3) (n := ncols2) d2)
+    let sq : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := nrows3) (n := 1) sqCol i ⟨0, by omega⟩, rfl⟩
+    NilplieCert.Homology.ccohomClass K sq ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.gerstenhaber_cohom_ne_zero cert
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 120) (n := 90) NilplieCert.RefuteQ6ObsZ.obs_d2)
+    let sq : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 120) (n := 1) NilplieCert.RefuteQ6ObsZ.obs_sq i ⟨0, by omega⟩, rfl⟩
+    NilplieCert.Homology.ccohomClass K sq ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.q6_obs_Z_live_cohom_ne_zero
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 120) (n := 90) NilplieCert.RefuteQ6ObsF2.obs_d2)
+    let sq : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 120) (n := 1) NilplieCert.RefuteQ6ObsF2.obs_sq i ⟨0, by omega⟩, rfl⟩
+    NilplieCert.Homology.ccohomClass K sq ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.q6_obs_F2_live_cohom_ne_zero

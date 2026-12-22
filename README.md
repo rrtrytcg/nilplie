@@ -8,6 +8,8 @@
 
 Exact-arithmetic ($\mathbb{Z}$ and $\mathbb{F}_p$, zero floating-point) Python library backed by `python-flint` for arbitrary Lie, right Leibniz, $\omega$-Lie, Lie superalgebra, and $k$-Lie / $k$-uniform hypergraph algebras, paired with an automated conjecture-sniping compiler (`nilplie snipe`) that turns counterexamples directly into standalone, zero-dependency, pure-kernel Lean 4.36.0 proofs and `REFUTATION_BUNDLE/` packages.
 
+$$0 \longrightarrow N \xrightarrow{\;i\;} \mathfrak{l} \twoheadrightarrow P \longrightarrow 0 \quad\Longrightarrow\quad \ell \cdot i^*(e) = 0 \qquad \bigl(e \in H^2(\mathfrak{l}; A),\; \text{spells }\mathbf{NilPlie}\bigr)$$
+
 ## What Is New in `v0.5.1`
 
 1. **Exact-Rational Dual-Cone Certificates (`src/nilplie/dual_cone.py`):**
