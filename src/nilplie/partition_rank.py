@@ -17,6 +17,7 @@ import tempfile
 import time
 from collections import Counter
 from collections.abc import Sequence
+from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +28,17 @@ from nilplie.constructors import (
     from_hypergraph,
     hypergraph_disjoint_triple_twist,
     hypergraph_link_quad_twist,
+)
+from nilplie.dual_cone import (
+    DualConeMembership,
+    DualConeRefutation,
+    SignedBasis,
+    check_dual_branches,
+    compute_signed_basis,
+    dual_cone_certificate_summary,
+    emit_dual_cone_membership_lean,
+    emit_dual_cone_refutation_lean,
+    solve_dual_cone_exact,
 )
 from nilplie.enumeration import decode_hypergraph_canon
 from nilplie.flattenings import (
@@ -2813,3 +2825,146 @@ def balanced_2v2_two_cut_pareto_f2_sat(
         "min_witness": min_witness,
         "elapsed_ms": int((time.perf_counter_ns() - t0) // 1_000_000),
     }
+
+
+# =====================================================================
+# 6. Exact-Rational Dual-Cone Certificate Bridge (nilplie.dual_cone)
+# =====================================================================
+
+
+def _clear_int_matrix_for_lean(
+    A: Sequence[Sequence[int | Fraction]],
+    q: Sequence[int | Fraction],
+) -> tuple[list[list[int]], list[Fraction]]:
+    """Clear denominators row-wise across `(A, q)` so emitted Lean certs stay purely integral."""
+    A_int: list[list[int]] = []
+    q_scaled: list[Fraction] = []
+    for row, qi in zip(A, q, strict=True):
+        row_f = [x if isinstance(x, Fraction) else Fraction(int(x)) for x in row]
+        q_f = qi if isinstance(qi, Fraction) else Fraction(int(qi))
+        den = q_f.denominator
+        for x in row_f:
+            den = math.lcm(den, x.denominator)
+        A_int.append([x.numerator * (den // x.denominator) for x in row_f])
+        q_scaled.append(q_f * den)
+    return A_int, q_scaled
+
+
+def certify_slice_combination_in_cone(
+    A: Sequence[Sequence[int | Fraction]],
+    q: Sequence[int | Fraction],
+    *,
+    basis: SignedBasis | None = None,
+    branches: Sequence[tuple[str, Sequence[Fraction]]] | None = None,
+    emit_lean: bool = True,
+    module_name: str = "PartitionRankDualConeCert",
+) -> dict[str, Any]:
+    """Exact-rational dual-cone test for a `partition_rank` slice/profile constraint system.
+
+    Decides whether there exists `lambda in Q_{>=0}^n` with `sum(lambda) = 1` and
+    `A @ lambda == q` (zero floats: `Fraction` / `flint.fmpq_mat` throughout).
+
+    When `branches` are supplied, checks them first via `check_dual_branches` as an
+    `O(1)` fast path before falling back to Bland's-rule exact Phase-I Farkas simplex
+    (`solve_dual_cone_exact`). Automatically emits a standalone zero-import, zero-dep
+    Lean 4.36.0 certificate (`emit_dual_cone_refutation_lean` or
+    `emit_dual_cone_membership_lean`) when `emit_lean=True`.
+    """
+    A_f = [[x if isinstance(x, Fraction) else Fraction(int(x)) for x in row] for row in A]
+    q_f = [x if isinstance(x, Fraction) else Fraction(int(x)) for x in q]
+
+    if basis is None:
+        basis = compute_signed_basis(A_f)
+
+    cert: DualConeMembership | DualConeRefutation | None = None
+    if branches is not None:
+        cert = check_dual_branches(A_f, q_f, branches)
+    if cert is None:
+        cert = solve_dual_cone_exact(A_f, q_f, basis=basis)
+
+    lean_code: str | None = None
+    if emit_lean:
+        A_int, q_scaled = _clear_int_matrix_for_lean(A_f, q_f)
+        if isinstance(cert, DualConeRefutation):
+            # Re-verify cleared refutation shares the exact same alpha_int / q_int payload.
+            # When A is already integral (standard indicator/count cones), emit directly.
+            if all(
+                (x if isinstance(x, Fraction) else Fraction(int(x))).denominator == 1
+                for row in A_f
+                for x in row
+            ):
+                lean_code = emit_dual_cone_refutation_lean(
+                    [[int(x) for x in row] for row in A_f],
+                    cert,
+                    module_name=module_name,
+                )
+            else:
+                ref_scaled = solve_dual_cone_exact(A_int, q_scaled)
+                if not isinstance(ref_scaled, DualConeRefutation):
+                    raise RuntimeError("Scaled integer cone unexpectedly became feasible.")
+                lean_code = emit_dual_cone_refutation_lean(A_int, ref_scaled, module_name=module_name)
+        else:
+            lean_code = emit_dual_cone_membership_lean(A_int, q_scaled, cert, module_name=module_name)
+
+    return {
+        "certificate": cert,
+        "summary": dual_cone_certificate_summary(cert),
+        "basis": basis,
+        "A": A_f,
+        "q": q_f,
+        "lean_code": lean_code,
+    }
+
+
+def _histogram_to_exact_prob(profile: dict[int, int], ranks: Sequence[int]) -> list[Fraction]:
+    total = sum(int(v) for v in profile.values())
+    if total <= 0:
+        raise ValueError("Slice-rank histogram must have positive total count.")
+    return [Fraction(int(profile.get(r, 0)), total) for r in ranks]
+
+
+def certify_2v2_slice_profile_convex_hull_mod_p(
+    target_profile: dict[int, int],
+    generator_profiles: Sequence[dict[int, int]],
+    *,
+    basis: SignedBasis | None = None,
+    branches: Sequence[tuple[str, Sequence[Fraction]]] | None = None,
+    emit_lean: bool = True,
+    module_name: str = "SliceProfileConeCert",
+) -> dict[str, Any]:
+    """Certify whether an exact mod-`p` balanced `2|2` slice-rank histogram lies in the
+    convex hull of a finite family of generator histograms, using exact rational
+    dual-cone arithmetic and standalone Lean 4.36.0 certificate emission.
+
+    Constructs the exact normalization row `[1, ..., 1]` together with integer-scaled
+    probability rows (over the common LCM denominator) so the resulting constraint matrix
+    `A` is purely integral and directly consumable by `emit_dual_cone_*_lean`.
+    """
+    if not generator_profiles:
+        raise ValueError("generator_profiles must be nonempty.")
+    ranks = sorted(
+        set(target_profile.keys()).union(*(gp.keys() for gp in generator_profiles))
+    )
+    t_prob = _histogram_to_exact_prob(target_profile, ranks)
+    g_probs = [_histogram_to_exact_prob(gp, ranks) for gp in generator_profiles]
+
+    # Normalization row ensures sum(lambda) = 1.
+    A: list[list[int]] = [[1] * len(g_probs)]
+    q: list[Fraction] = [Fraction(1)]
+    for idx in range(len(ranks)):
+        den = t_prob[idx].denominator
+        for gp in g_probs:
+            den = math.lcm(den, gp[idx].denominator)
+        A.append([gp[idx].numerator * (den // gp[idx].denominator) for gp in g_probs])
+        q.append(t_prob[idx] * den)
+
+    result = certify_slice_combination_in_cone(
+        A,
+        q,
+        basis=basis,
+        branches=branches,
+        emit_lean=emit_lean,
+        module_name=module_name,
+    )
+    result["ranks"] = ranks
+    return result

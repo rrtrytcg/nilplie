@@ -17,7 +17,9 @@ jobs:
       - name: Install nilplie with dev dependencies
         run: pip install -e ".[dev]"
       - name: Lint with ruff
-        run: ruff check src tests
+        run: ruff check src tests lean_certs/check_source.py
+      - name: Run source, layer, contract, zero-float, and emitter gates
+        run: python lean_certs/check_source.py
       - name: Audit zero-float discipline across src/nilplie
         run: |
           python -c '
@@ -84,3 +86,40 @@ jobs:
               assert used <= allowed, f"Disallowed axioms in {m.group(1)}: {sorted(used - allowed)}"
           print(f"LEAN_3AXIOM_AND_LEANCHECKER_AUDIT: PASS ({len(lines)}/{len(declared)} theorems)")
           '
+      - name: Run CheckStatements.lean contract & full project-axioms.tsv check
+        working-directory: lean_certs
+        run: |
+          lake env lean CheckStatements.lean
+          lake env lean CheckAllProjectAxioms.lean > /tmp/project-axioms.raw.tsv
+          python3 -c '
+          from pathlib import Path
+          def load_rows(p: Path):
+              rows = []
+              summary = None
+              for line in p.read_text(encoding="utf-8").splitlines():
+                  line = line.strip()
+                  if not line:
+                      continue
+                  if line.startswith("PROJECT_AXIOMS_DONE\t"):
+                      summary = line
+                  else:
+                      rows.append(line)
+              assert summary is not None, f"Missing PROJECT_AXIOMS_DONE in {p}"
+              return sorted(rows), summary
+          got_rows, got_sum = load_rows(Path("/tmp/project-axioms.raw.tsv"))
+          ref_rows, ref_sum = load_rows(Path("project-axioms.tsv"))
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          for r in got_rows:
+              parts = r.split("\t")
+              axs = {a.strip() for a in (parts[2] if len(parts) > 2 else "").split(",") if a.strip()}
+              assert axs <= allowed, f"Disallowed axiom in {r}"
+          assert got_rows == ref_rows, f"project-axioms.tsv drift: got {len(got_rows)} rows vs committed {len(ref_rows)}"
+          print(f"PROJECT_AXIOMS_CHECK: PASS ({len(got_rows)} declarations, {got_sum})")
+          '
+      - name: Upload permanent Lean contract and axiom artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: lean-verification-artifacts
+          path: |
+            lean_certs/CheckStatements.lean
+            lean_certs/project-axioms.tsv
