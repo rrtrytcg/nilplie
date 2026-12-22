@@ -340,3 +340,97 @@ example :
         w = (K.ab (2 - 1)).add (NilplieCert.Homology.abNSmul (K.ab (2 - 1)) 3 u) w' ∧
         (K.dIn 2).toFun w' = (K.ab 2).zero :=
   NilplieCert.HomologyBridge.k4_char3_bockstein_no_lift
+
+-- 15. Arbitrary p^r-torsion Bockstein spectral sequence pins.
+example (K : NilplieCert.Homology.CochainComplex) (n : Int) (p r : Nat)
+    (z : NilplieCert.Homology.CCocycle K n) (w : K.C (n - 1))
+    (htor : (K.dIn n).toFun w = NilplieCert.Homology.abNSmul (K.ab n) (NilplieCert.Homology.natPow p r) z.val) :
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K n) (NilplieCert.Homology.natPow p r)
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K n).zero ∧
+    (∀ s : Nat, s < r → NilplieCert.Homology.IsBocksteinZr K p s (n - 1) w) ∧
+    (∀ s : Nat, s < r → ∃ y : K.C n,
+      (K.dIn n).toFun w = NilplieCert.Homology.abNSmul (K.ab n) (NilplieCert.Homology.natPow p s) y ∧
+      NilplieCert.Homology.IsModPMult K n p y) ∧
+    NilplieCert.Homology.IsBocksteinZr K p r (n - 1) w ∧
+    NilplieCert.Homology.IsBocksteinBr K p (r + 1) n z.val :=
+  NilplieCert.Homology.bockstein_pr_torsion_page_r K n p r z w htor
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.diag4_8_Mat)
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat i ⟨0, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat j ⟨0, by omega⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) (NilplieCert.Homology.natPow 2 2)
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 2 → NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2)
+      (NilplieCert.Homology.natPow 2 s) (NilplieCert.Homology.ccohomClass K z) ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 2 → NilplieCert.Homology.IsBocksteinZr K 2 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 2 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = NilplieCert.Homology.abNSmul (K.ab 2) (NilplieCert.Homology.natPow 2 s) y ∧
+      NilplieCert.Homology.IsModPMult K 2 2 y) ∧
+    NilplieCert.Homology.IsBocksteinZr K 2 2 (2 - 1) w ∧
+    ¬ NilplieCert.Homology.IsBocksteinBr K 2 2 2 z.val ∧
+    NilplieCert.Homology.IsBocksteinBr K 2 (2 + 1) 2 z.val :=
+  NilplieCert.HomologyBridge.h3_4_p2_live_bockstein_r2
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.diag4_8_Mat)
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat i ⟨1, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat j ⟨1, by omega⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) (NilplieCert.Homology.natPow 2 3)
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 3 → NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2)
+      (NilplieCert.Homology.natPow 2 s) (NilplieCert.Homology.ccohomClass K z) ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 3 → NilplieCert.Homology.IsBocksteinZr K 2 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 3 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = NilplieCert.Homology.abNSmul (K.ab 2) (NilplieCert.Homology.natPow 2 s) y ∧
+      NilplieCert.Homology.IsModPMult K 2 2 y) ∧
+    NilplieCert.Homology.IsBocksteinZr K 2 3 (2 - 1) w ∧
+    ¬ NilplieCert.Homology.IsBocksteinBr K 2 3 2 z.val ∧
+    NilplieCert.Homology.IsBocksteinBr K 2 (3 + 1) 2 z.val :=
+  NilplieCert.HomologyBridge.h3_8_p2_live_bockstein_r3
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.diag9_27_Mat)
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat i ⟨0, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat j ⟨0, by omega⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) (NilplieCert.Homology.natPow 3 2)
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 2 → NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2)
+      (NilplieCert.Homology.natPow 3 s) (NilplieCert.Homology.ccohomClass K z) ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 2 → NilplieCert.Homology.IsBocksteinZr K 3 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 2 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = NilplieCert.Homology.abNSmul (K.ab 2) (NilplieCert.Homology.natPow 3 s) y ∧
+      NilplieCert.Homology.IsModPMult K 2 3 y) ∧
+    NilplieCert.Homology.IsBocksteinZr K 3 2 (2 - 1) w ∧
+    ¬ NilplieCert.Homology.IsBocksteinBr K 3 2 2 z.val ∧
+    NilplieCert.Homology.IsBocksteinBr K 3 (2 + 1) 2 z.val :=
+  NilplieCert.HomologyBridge.h4_9_p3_live_bockstein_r2
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.diag9_27_Mat)
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat i ⟨1, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 2) (n := 2) NilplieCert.HomologyBridge.eye2Mat j ⟨1, by omega⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) (NilplieCert.Homology.natPow 3 3)
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 3 → NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2)
+      (NilplieCert.Homology.natPow 3 s) (NilplieCert.Homology.ccohomClass K z) ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 3 → NilplieCert.Homology.IsBocksteinZr K 3 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 3 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = NilplieCert.Homology.abNSmul (K.ab 2) (NilplieCert.Homology.natPow 3 s) y ∧
+      NilplieCert.Homology.IsModPMult K 2 3 y) ∧
+    NilplieCert.Homology.IsBocksteinZr K 3 3 (2 - 1) w ∧
+    ¬ NilplieCert.Homology.IsBocksteinBr K 3 3 2 z.val ∧
+    NilplieCert.Homology.IsBocksteinBr K 3 (3 + 1) 2 z.val :=
+  NilplieCert.HomologyBridge.h4_27_p3_live_bockstein_r3

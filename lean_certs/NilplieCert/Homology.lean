@@ -1657,4 +1657,183 @@ theorem bockstein_p_torsion_criterion (K : CochainComplex) (n : Int) (p : Nat)
   · intro u hu
     exact hnondiv u (congrArg (K.dIn n).toFun hu)
 
+-- ============================================================================
+-- Part V: Full Bockstein Spectral Sequence for Arbitrary p^r-Torsion
+-- ============================================================================
+
+/-- Pure structural natural-number power `p^r`. -/
+def natPow (p : Nat) : Nat → Nat
+  | 0 => 1
+  | r + 1 => p * natPow p r
+
+theorem natPow_pos {p : Nat} (hp : p ≥ 1) : ∀ r : Nat, natPow p r ≥ 1
+  | 0 => Nat.le_refl 1
+  | r + 1 => by
+    have ih := natPow_pos hp r
+    dsimp only [natPow]
+    have : 1 * 1 ≤ p * natPow p r := Nat.mul_le_mul hp ih
+    omega
+
+theorem natPow_add (p a b : Nat) : natPow p (a + b) = natPow p a * natPow p b := by
+  induction a with
+  | zero => simp [natPow]
+  | succ k ih =>
+    have : k + 1 + b = (k + b) + 1 := by omega
+    rw [this]
+    dsimp only [natPow]
+    rw [ih, Nat.mul_assoc]
+
+theorem natPow_dvd_of_le (p : Nat) {s r : Nat} (h : s ≤ r) :
+    natPow p r = natPow p s * natPow p (r - s) := by
+  have heq : r = s + (r - s) := by omega
+  conv => lhs; rw [heq]
+  exact natPow_add p s (r - s)
+
+theorem abNSmul_zero_n {A : Type} (ab : AbGrp A) (a : A) : abNSmul ab 0 a = ab.zero := rfl
+
+theorem abNSmul_zero_a {A : Type} (ab : AbGrp A) (n : Nat) : abNSmul ab n ab.zero = ab.zero := by
+  induction n with
+  | zero => rfl
+  | succ k ih =>
+    change ab.add ab.zero (abNSmul ab k ab.zero) = ab.zero
+    rw [ih, ab.zero_add]
+
+theorem abNSmul_add_n {A : Type} (ab : AbGrp A) (m n : Nat) (a : A) :
+    abNSmul ab (m + n) a = ab.add (abNSmul ab m a) (abNSmul ab n a) := by
+  induction m with
+  | zero =>
+    rw [Nat.zero_add]
+    change abNSmul ab n a = ab.add ab.zero (abNSmul ab n a)
+    exact (ab.zero_add _).symm
+  | succ k ih =>
+    have h1 : k + 1 + n = (k + n) + 1 := by omega
+    rw [h1]
+    change ab.add a (abNSmul ab (k + n) a) = ab.add (ab.add a (abNSmul ab k a)) (abNSmul ab n a)
+    rw [ih, ab.add_assoc]
+
+theorem abNSmul_mul_n {A : Type} (ab : AbGrp A) (m n : Nat) (a : A) :
+    abNSmul ab (m * n) a = abNSmul ab m (abNSmul ab n a) := by
+  induction m with
+  | zero =>
+    rw [Nat.zero_mul]
+    rfl
+  | succ k ih =>
+    rw [Nat.succ_mul, abNSmul_add_n, ih]
+    exact (ab.add_comm _ _)
+
+theorem abNSmul_ccohomClass (K : CochainComplex) (n : Int) (m : Nat) (z : CCocycle K n) :
+    abNSmul (ccohomAbGrp K n) m (ccohomClass K z) =
+    ccohomClass K ⟨abNSmul (K.ab n) m z.val, by
+      change (K.d n).toFun (abNSmul (K.ab n) m z.val) = (K.ab (n + 1)).zero
+      rw [abNSmul_map, z.property, abNSmul_zero_a]⟩ := by
+  induction m with
+  | zero => rfl
+  | succ k ih =>
+    change (ccohomAbGrp K n).add (ccohomClass K z) (abNSmul (ccohomAbGrp K n) k (ccohomClass K z)) = _
+    rw [ih]; rfl
+
+/-- `x` is a `p`-multiple in `C^n(K)`. -/
+def IsModPMult (K : CochainComplex) (n : Int) (p : Nat) (x : K.C n) : Prop :=
+  ∃ u : K.C n, x = abNSmul (K.ab n) p u
+
+/-- **Bockstein page-`r` cycle condition** `Z_r^n(K; p)`:
+    `x ∈ C^n(K)` lifts modulo `p` to an integral cochain `xTilde` whose coboundary
+    is divisible by `p^r` in `C^{n+1}(K)`. -/
+def IsBocksteinZr (K : CochainComplex) (p r : Nat) (n : Int) (x : K.C n) : Prop :=
+  ∃ (xTilde u : K.C n) (yTilde : K.C (n + 1)),
+    xTilde = (K.ab n).add x (abNSmul (K.ab n) p u) ∧
+    (K.d n).toFun xTilde = abNSmul (K.ab (n + 1)) (natPow p r) yTilde
+
+/-- **Bockstein page-`r` boundary condition** `B_r^n(K; p)`:
+    `y ∈ C^n(K)` is killed modulo `p` by some earlier Bockstein differential `d_s` (`s < r`). -/
+def IsBocksteinBr (K : CochainComplex) (p r : Nat) (n : Int) (y : K.C n) : Prop :=
+  ∃ (s : Nat), s < r ∧ ∃ (w : K.C (n - 1)) (yTilde v : K.C n),
+    (K.dIn n).toFun w = abNSmul (K.ab n) (natPow p s) yTilde ∧
+    yTilde = (K.ab n).add y (abNSmul (K.ab n) p v)
+
+/-- **Bockstein page-`r` denominator** `D_r^n(K; p) = B_r^n(K; p) + p C^n(K)`. -/
+def IsBocksteinDr (K : CochainComplex) (p r : Nat) (n : Int) (x : K.C n) : Prop :=
+  ∃ (b u : K.C n),
+    IsBocksteinBr K p r n b ∧
+    x = (K.ab n).add b (abNSmul (K.ab n) p u)
+
+/-- Page monotonicity for Bockstein cycles: `s ≤ r → Z_r^n ⊆ Z_s^n`. -/
+theorem bockstein_Zr_mono (K : CochainComplex) (p : Nat) {s r : Nat} (hsr : s ≤ r)
+    (n : Int) {x : K.C n} (hx : IsBocksteinZr K p r n x) :
+    IsBocksteinZr K p s n x := by
+  rcases hx with ⟨xTilde, u, yTilde, hlift, hd⟩
+  refine ⟨xTilde, u, abNSmul (K.ab (n + 1)) (natPow p (r - s)) yTilde, hlift, ?_⟩
+  rw [hd, natPow_dvd_of_le p hsr, abNSmul_mul_n]
+
+/-- Page monotonicity for Bockstein boundaries: `s ≤ r → B_s^n ⊆ B_r^n`. -/
+theorem bockstein_Br_mono (K : CochainComplex) (p : Nat) {s r : Nat} (hsr : s ≤ r)
+    (n : Int) {y : K.C n} (hy : IsBocksteinBr K p s n y) :
+    IsBocksteinBr K p r n y := by
+  rcases hy with ⟨t, hts, w, yTilde, v, hd, hmod⟩
+  exact ⟨t, by omega, w, yTilde, v, hd, hmod⟩
+
+/-- **Exact `E_r` Page Criterion for Arbitrary `p^r`-Torsion:**
+    If a cocycle `z ∈ Z^n(K)` satisfies `d_in(w) = p^r • z` (`p ≥ 2`, `r ≥ 1`), then:
+    1. `p^r • [z] = 0` in `H^n(K)`,
+    2. For every `s < r`, `w` lies in `Z_s^{n-1}` (survives through page `E_{r-1}`),
+    3. For every `s < r`, the page-`s` image `p^{r-s} • z` is a `p`-multiple (so `d_s([w]) = 0`),
+    4. `w` lies in `Z_r^{n-1}` (reaching page `E_r` with `d_r([w]) = [z]`), AND
+    5. `z` lies in `B_{r+1}^n` (so `[z]` dies on page `E_{r+1}`)! -/
+theorem bockstein_pr_torsion_page_r (K : CochainComplex) (n : Int) (p r : Nat)
+    (z : CCocycle K n) (w : K.C (n - 1))
+    (htor : (K.dIn n).toFun w = abNSmul (K.ab n) (natPow p r) z.val) :
+    abNSmul (ccohomAbGrp K n) (natPow p r) (ccohomClass K z) = (ccohomAbGrp K n).zero ∧
+    (∀ s : Nat, s < r → IsBocksteinZr K p s (n - 1) w) ∧
+    (∀ s : Nat, s < r → ∃ y : K.C n,
+      (K.dIn n).toFun w = abNSmul (K.ab n) (natPow p s) y ∧ IsModPMult K n p y) ∧
+    IsBocksteinZr K p r (n - 1) w ∧
+    IsBocksteinBr K p (r + 1) n z.val := by
+  have hw_zr : IsBocksteinZr K p r (n - 1) w := by
+    refine ⟨w, (K.ab (n - 1)).zero, castC K (by omega : n = (n - 1) + 1) z.val, ?_, ?_⟩
+    · rw [abNSmul_zero_a, ab_add_zero_r30]
+    · have hcast_dIn : castC K (by omega : n = (n - 1) + 1) ((K.dIn n).toFun w) = (K.d (n - 1)).toFun w := by
+        dsimp only [CochainComplex.dIn]
+        rw [castC_trans, castC_rfl]
+      rw [← hcast_dIn, htor]
+      clear hcast_dIn htor
+      induction natPow p r with
+      | zero => exact castC_zero K _
+      | succ k ih =>
+        change castC K _ ((K.ab n).add z.val (abNSmul (K.ab n) k z.val)) =
+          (K.ab ((n - 1) + 1)).add (castC K _ z.val) (abNSmul (K.ab ((n - 1) + 1)) k (castC K _ z.val))
+        rw [castC_add, ih]
+  refine ⟨?_, ?_, ?_, hw_zr, ?_⟩
+  · rw [abNSmul_ccohomClass]
+    apply Quotient.sound
+    refine ⟨w, ?_⟩
+    change (K.dIn n).toFun w = (K.ab n).add (abNSmul (K.ab n) (natPow p r) z.val) ((K.ab n).neg (K.ab n).zero)
+    rw [htor, ab_neg_zero_r30, ab_add_zero_r30]
+  · intro s hsr
+    exact bockstein_Zr_mono K p (by omega) (n - 1) hw_zr
+  · intro s hsr
+    refine ⟨abNSmul (K.ab n) (natPow p (r - s)) z.val, ?_, ?_⟩
+    · rw [htor, natPow_dvd_of_le p (by omega : s ≤ r), abNSmul_mul_n]
+    · have hrs : r - s = 1 + (r - s - 1) := by omega
+      refine ⟨abNSmul (K.ab n) (natPow p (r - s - 1)) z.val, ?_⟩
+      have hpow : natPow p (r - s) = p * natPow p (r - s - 1) := by
+        conv => lhs; rw [hrs]
+        rw [natPow_add, natPow, natPow, Nat.mul_one]
+      rw [hpow, abNSmul_mul_n]
+  · refine ⟨r, by omega, w, z.val, (K.ab n).zero, htor, ?_⟩
+    rw [abNSmul_zero_a, ab_add_zero_r30]
+
+/-- **Bockstein `E_∞` Survival Characterization:**
+    A cochain `z` is killed on some finite page `E_{r+1}` iff it is homologous
+    modulo `p` to a `p^s`-torsion boundary (`d_in(w) = p^s • yTilde`, `yTilde ≡ z mod p`). -/
+theorem bockstein_killed_iff_p_primary (K : CochainComplex) (p : Nat) (n : Int) (z : K.C n) :
+    (∃ r : Nat, IsBocksteinBr K p r n z) ↔
+    (∃ (s : Nat) (w : K.C (n - 1)) (yTilde v : K.C n),
+      (K.dIn n).toFun w = abNSmul (K.ab n) (natPow p s) yTilde ∧
+      yTilde = (K.ab n).add z (abNSmul (K.ab n) p v)) := by
+  constructor
+  · rintro ⟨_, s, _, w, yTilde, v, hd, hmod⟩
+    exact ⟨s, w, yTilde, v, hd, hmod⟩
+  · rintro ⟨s, w, yTilde, v, hd, hmod⟩
+    exact ⟨s + 1, s, by omega, w, yTilde, v, hd, hmod⟩
+
 end NilplieCert.Homology

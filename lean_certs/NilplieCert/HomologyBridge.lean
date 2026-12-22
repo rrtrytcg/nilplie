@@ -1272,4 +1272,358 @@ theorem heisenberg_nilplie_summary :
     e3 = ((heisenbergSS.page 1).ab 2 0).zero :=
   ⟨heisenberg_E2_20_nonzero, heisenberg_d2_eq_xy, heisenberg_e3_xy_eq_zero⟩
 
+-- ============================================================================
+-- Section 5: Arbitrary p^r-Torsion Bockstein Spectral Sequence Bridge
+-- ============================================================================
+
+private theorem natPow_lt_of_lt {p s r : Nat} (hp : p ≥ 2) (hsr : s < r) :
+    natPow p s < natPow p r := by
+  have h1 : natPow p r = natPow p s * natPow p (r - s) := natPow_dvd_of_le p (by omega)
+  rw [h1]
+  have hpos : natPow p s ≥ 1 := natPow_pos (by omega) s
+  have hgt : natPow p (r - s) ≥ 2 := by
+    have hrs : r - s = 1 + (r - s - 1) := by omega
+    rw [hrs, natPow_add, natPow, natPow, Nat.mul_one]
+    have hpos' : natPow p (r - s - 1) ≥ 1 := natPow_pos (by omega) (r - s - 1)
+    have : 2 * 1 ≤ p * natPow p (r - s - 1) := Nat.mul_le_mul hp hpos'
+    omega
+  have : natPow p s * 2 ≤ natPow p s * natPow p (r - s) := Nat.mul_le_mul_left _ hgt
+  omega
+
+/-- **General Arbitrary-`p^r` Bockstein Spectral Sequence Bridge on `ExtendedSNFCert`:**
+    Given ANY verified `ExtendedSNFCert m n r_rank ds M U Uinv V Vinv` with diagonal entry
+    `ds.lookup 0 k = (natPow p r : Int)` (`p ≥ 2`, `r ≥ 1`, `k < m`, `k < n`),
+    the `k`-th column `z = Uinv * e_k ∈ Z^2(K)` and `w = V * e_k ∈ C^1(K)` satisfy:
+    1. `p^r • [z] = 0` in `H^2(K)`,
+    2. **Exact torsion order `p^r`:** `∀ s < r, p^s • [z] ≠ 0` in `H^2(K)`,
+    3. **Survives `E_1, ..., E_{r-1}`:** `∀ s < r, IsBocksteinZr K p s 1 w` and `d_s([w]) = 0`,
+    4. **Alive on `E_r`:** `IsBocksteinZr K p r 1 w` AND `¬ IsBocksteinBr K p r 2 z.val`,
+    5. **Dies on `E_{r+1}`:** `IsBocksteinBr K p (r + 1) 2 z.val`. -/
+theorem extendedSNF_bockstein_pr_torsion
+    {m n r_rank p r k : Nat} {ds : BTree Int} {M U Uinv V Vinv : SparseMat}
+    (cert : ExtendedSNFCert m n r_rank ds M U Uinv V Vinv)
+    (hp : p ≥ 2) (_hr : r ≥ 1) (hkm : k < m) (hkn : k < n)
+    (hdiag : ds.lookup 0 k = (natPow p r : Int)) :
+    let Md := toDense (m := m) (n := n) M
+    let K := twoTermComplex Md
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := m) (n := m) Uinv i ⟨k, hkm⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := n) (n := n) V j ⟨k, hkn⟩
+    abNSmul (ccohomAbGrp K 2) (natPow p r) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < r → abNSmul (ccohomAbGrp K 2) (natPow p s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < r → IsBocksteinZr K p s (2 - 1) w) ∧
+    (∀ s : Nat, s < r → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow p s) y ∧ IsModPMult K 2 p y) ∧
+    IsBocksteinZr K p r (2 - 1) w ∧
+    ¬ IsBocksteinBr K p r 2 z.val ∧
+    IsBocksteinBr K p (r + 1) 2 z.val := by
+  rcases cert.dense_sound with ⟨hUUinv, hUinvU, hVVinv, _, hUMV⟩
+  let Md := toDense (m := m) (n := n) M
+  let Ud := toDense (m := m) (n := m) U
+  let Uinvd := toDense (m := m) (n := m) Uinv
+  let Vd := toDense (m := n) (n := n) V
+  let Vinvd := toDense (m := n) (n := n) Vinv
+  let K := twoTermComplex Md
+  let zVec : Fin m → Int := fun i => Uinvd i ⟨k, hkm⟩
+  let wVec : Fin n → Int := fun j => Vd j ⟨k, hkn⟩
+  let z : CCocycle K 2 := ⟨zVec, rfl⟩
+  have hUMw : ∀ i : Fin m, matVec Ud (matVec Md wVec) i = if i.val = k then (natPow p r : Int) else 0 := by
+    intro i
+    rw [congrFun (matVec_mul Ud Md wVec) i]
+    change finSumInt (fun j => denseMul Ud Md i j * Vd j ⟨k, hkn⟩) = _
+    have h2 := hUMV i ⟨k, hkn⟩
+    change finSumInt (fun j => denseMul Ud Md i j * Vd j ⟨k, hkn⟩) =
+      if i.val = k then ds.lookup 0 i.val else 0 at h2
+    rw [h2]
+    by_cases hik : i.val = k
+    · simp only [hik, ↓reduceIte, hdiag]
+    · simp [hik]
+  have htor : (K.dIn 2).toFun wVec = abNSmul (K.ab 2) (natPow p r) z.val := by
+    funext i
+    have hL : matVec Uinvd (matVec Ud (matVec Md wVec)) i = matVec Md wVec i := by
+      rw [congrFun (matVec_mul Uinvd Ud (matVec Md wVec)) i]
+      have hId : denseMul Uinvd Ud = fun a b : Fin m => if a = b then (1 : Int) else 0 :=
+        funext fun a => funext fun b => hUinvU a b
+      rw [hId]; exact congrFun (matVec_id (matVec Md wVec)) i
+    have hR : matVec Uinvd (matVec Ud (matVec Md wVec)) i = (natPow p r : Int) * zVec i := by
+      change finSumInt (fun t => Uinvd i t * matVec Ud (matVec Md wVec) t) = (natPow p r : Int) * Uinvd i ⟨k, hkm⟩
+      have hsub : (fun t => Uinvd i t * matVec Ud (matVec Md wVec) t) =
+          fun t => (if t = ⟨k, hkm⟩ then (1 : Int) else 0) * ((natPow p r : Int) * Uinvd i t) := by
+        funext t; rw [hUMw t]
+        by_cases htk : t = ⟨k, hkm⟩
+        · subst htk; simp [Int.mul_comm]
+        · have hne : t.val ≠ k := fun h => htk (Fin.ext h)
+          rw [ite_eq_right hne, ite_eq_right htk, Int.mul_zero, Int.zero_mul]
+      rw [hsub, finSumInt_ite_eq ⟨k, hkm⟩ (fun t => (natPow p r : Int) * Uinvd i t)]
+    change matVec Md wVec i = abNSmul (abIntVec m) (natPow p r) zVec i
+    rw [← hL, hR, abNSmul_intVec_apply]
+  have hUMu_k : ∀ u : Fin n → Int,
+      matVec Ud (matVec Md u) ⟨k, hkm⟩ = (natPow p r : Int) * matVec Vinvd u ⟨k, hkn⟩ := by
+    intro u
+    have hV : matVec Vd (matVec Vinvd u) = u := by
+      funext j
+      rw [congrFun (matVec_mul Vd Vinvd u) j]
+      have hId : denseMul Vd Vinvd = fun a b : Fin n => if a = b then (1 : Int) else 0 :=
+        funext fun a => funext fun b => hVVinv a b
+      rw [hId]; exact congrFun (matVec_id u) j
+    calc matVec Ud (matVec Md u) ⟨k, hkm⟩
+        = matVec Ud (matVec Md (matVec Vd (matVec Vinvd u))) ⟨k, hkm⟩ := by rw [hV]
+      _ = matVec (denseMul Ud Md) (matVec Vd (matVec Vinvd u)) ⟨k, hkm⟩ :=
+            congrFun (matVec_mul Ud Md _) ⟨k, hkm⟩
+      _ = matVec (denseMul (denseMul Ud Md) Vd) (matVec Vinvd u) ⟨k, hkm⟩ :=
+            congrFun (matVec_mul (denseMul Ud Md) Vd _) ⟨k, hkm⟩
+      _ = finSumInt (fun t => (if t = ⟨k, hkn⟩ then (1 : Int) else 0) * ((natPow p r : Int) * matVec Vinvd u t)) := by
+            change finSumInt (fun t => denseMul (denseMul Ud Md) Vd ⟨k, hkm⟩ t * matVec Vinvd u t) = _
+            congr 1; funext t
+            rw [hUMV ⟨k, hkm⟩ t]
+            by_cases htk : t = ⟨k, hkn⟩
+            · subst htk; simp [hdiag]
+            · have hne : k ≠ t.val := fun h => htk (Fin.ext h.symm)
+              simp [htk, hne]
+      _ = (natPow p r : Int) * matVec Vinvd u ⟨k, hkn⟩ :=
+            finSumInt_ite_eq ⟨k, hkn⟩ _
+  have hUz : matVec Ud zVec ⟨k, hkm⟩ = 1 := by
+    change denseMul Ud Uinvd ⟨k, hkm⟩ ⟨k, hkm⟩ = 1
+    rw [hUUinv ⟨k, hkm⟩ ⟨k, hkm⟩]; simp
+  have hlin : ∀ (t : Nat) (x : Fin m → Int),
+      matVec Ud (abNSmul (abIntVec m) t x) ⟨k, hkm⟩ = (t : Int) * matVec Ud x ⟨k, hkm⟩ := by
+    intro t x
+    induction t with
+    | zero =>
+      rw [Int.ofNat_zero, Int.zero_mul]
+      change finSumInt (fun j => Ud ⟨k, hkm⟩ j * 0) = 0
+      have h0 : (fun j => Ud ⟨k, hkm⟩ j * 0) = fun _ => 0 := funext fun j => Int.mul_zero _
+      rw [h0]; exact finSumInt_zero
+    | succ t iht =>
+      have hadd : matVec Ud (abNSmul (abIntVec m) (t + 1) x) ⟨k, hkm⟩ =
+          matVec Ud x ⟨k, hkm⟩ + matVec Ud (abNSmul (abIntVec m) t x) ⟨k, hkm⟩ := by
+        change finSumInt (fun j => Ud ⟨k, hkm⟩ j * (x j + abNSmul (abIntVec m) t x j)) =
+          finSumInt (fun j => Ud ⟨k, hkm⟩ j * x j) +
+          finSumInt (fun j => Ud ⟨k, hkm⟩ j * abNSmul (abIntVec m) t x j)
+        have hdist : (fun j => Ud ⟨k, hkm⟩ j * (x j + abNSmul (abIntVec m) t x j)) =
+            fun j => Ud ⟨k, hkm⟩ j * x j + Ud ⟨k, hkm⟩ j * abNSmul (abIntVec m) t x j :=
+          funext fun j => Int.mul_add _ _ _
+        rw [hdist, finSumInt_add]
+      rw [hadd, iht]
+      change matVec Ud x ⟨k, hkm⟩ + (t : Int) * matVec Ud x ⟨k, hkm⟩ =
+        ((t : Int) + 1) * matVec Ud x ⟨k, hkm⟩
+      rw [Int.add_mul, Int.one_mul, Int.add_comm]
+  rcases bockstein_pr_torsion_page_r K 2 p r z wVec htor with ⟨hkill, hsurv, hdz, hwzr, hbr_succ⟩
+  refine ⟨hkill, ?_, hsurv, hdz, hwzr, ?_, hbr_succ⟩
+  · -- Exact order p^r: for all s < r, p^s • [z] ≠ 0
+    intro s hsr hzero
+    rw [abNSmul_ccohomClass] at hzero
+    rcases Quotient.exact hzero with ⟨u, hu⟩
+    have hu' : matVec Md u = abNSmul (abIntVec m) (natPow p s) zVec := by
+      have := hu
+      change matVec Md u = (abIntVec m).add (abNSmul (abIntVec m) (natPow p s) zVec)
+        ((abIntVec m).neg (abIntVec m).zero) at this
+      rwa [show (abIntVec m).neg (abIntVec m).zero = (abIntVec m).zero by funext i; rfl,
+           show ∀ a, (abIntVec m).add a (abIntVec m).zero = a from fun a => funext fun i => Int.add_zero (a i)] at this
+    have hL := hUMu_k u
+    rw [hu', hlin, hUz, Int.mul_one] at hL
+    have hpos_s : (natPow p s : Int) ≥ 1 := by
+      have := natPow_pos (by omega : p ≥ 1) s; omega
+    have hlt_sr : (natPow p s : Int) < (natPow p r : Int) := by
+      have := natPow_lt_of_lt hp hsr; omega
+    let q : Int := matVec Vinvd u ⟨k, hkn⟩
+    change (natPow p s : Int) = (natPow p r : Int) * q at hL
+    by_cases hq : q = 0
+    · rw [hq, Int.mul_zero] at hL; omega
+    · by_cases hq_pos : q ≥ 1
+      · have hmul : (natPow p r : Int) * 1 ≤ (natPow p r : Int) * q :=
+          Int.mul_le_mul_of_nonneg_left hq_pos (by omega)
+        omega
+      · have hq_neg : q ≤ -1 := by omega
+        have hmul : (natPow p r : Int) * q ≤ (natPow p r : Int) * (-1) :=
+          Int.mul_le_mul_of_nonneg_left hq_neg (by omega)
+        omega
+  · -- Alive on E_r: ¬ IsBocksteinBr K p r 2 z.val
+    rintro ⟨s, hsr, u, yTilde, v, hd, hmod⟩
+    let uVec : Fin n → Int := u
+    let yVec : Fin m → Int := yTilde
+    let vVec : Fin m → Int := v
+    have hL := hUMu_k uVec
+    have hd' : matVec Md uVec = abNSmul (abIntVec m) (natPow p s) yVec := hd
+    rw [hd', hlin (natPow p s) yVec] at hL
+    have hsplit : natPow p r = natPow p s * natPow p (r - s) := natPow_dvd_of_le p (by omega)
+    have hps_pos : (natPow p s : Int) > 0 := by
+      have := natPow_pos (by omega : p ≥ 1) s; omega
+    have hcancel : matVec Ud yVec ⟨k, hkm⟩ = (natPow p (r - s) : Int) * matVec Vinvd uVec ⟨k, hkn⟩ := by
+      have hL' : (natPow p s : Int) * matVec Ud yVec ⟨k, hkm⟩ =
+          (natPow p s : Int) * ((natPow p (r - s) : Int) * matVec Vinvd uVec ⟨k, hkn⟩) := by
+        rw [hL, hsplit]
+        change ((natPow p s * natPow p (r - s) : Nat) : Int) * _ = _
+        rw [Int.natCast_mul, Int.mul_assoc]
+      exact Int.eq_of_mul_eq_mul_left (by omega : (natPow p s : Int) ≠ 0) hL'
+    have hmod_val : matVec Ud yVec ⟨k, hkm⟩ = 1 + (p : Int) * matVec Ud vVec ⟨k, hkm⟩ := by
+      have hmod' : yVec = (abIntVec m).add zVec (abNSmul (abIntVec m) p vVec) := hmod
+      rw [hmod']
+      have hadd : matVec Ud ((abIntVec m).add zVec (abNSmul (abIntVec m) p vVec)) ⟨k, hkm⟩ =
+          matVec Ud zVec ⟨k, hkm⟩ + matVec Ud (abNSmul (abIntVec m) p vVec) ⟨k, hkm⟩ := by
+        change finSumInt (fun j => Ud ⟨k, hkm⟩ j * (zVec j + abNSmul (abIntVec m) p vVec j)) =
+          finSumInt (fun j => Ud ⟨k, hkm⟩ j * zVec j) +
+          finSumInt (fun j => Ud ⟨k, hkm⟩ j * abNSmul (abIntVec m) p vVec j)
+        have hdist : (fun j => Ud ⟨k, hkm⟩ j * (zVec j + abNSmul (abIntVec m) p vVec j)) =
+            fun j => Ud ⟨k, hkm⟩ j * zVec j + Ud ⟨k, hkm⟩ j * abNSmul (abIntVec m) p vVec j :=
+          funext fun j => Int.mul_add _ _ _
+        rw [hdist, finSumInt_add]
+      rw [hadd, hUz, hlin p vVec]
+    rw [hmod_val] at hcancel
+    have hprs : natPow p (r - s) = p * natPow p (r - s - 1) := by
+      have hrs : r - s = 1 + (r - s - 1) := by omega
+      conv => lhs; rw [hrs]
+      rw [natPow_add, natPow, natPow, Nat.mul_one]
+    rw [hprs, Int.natCast_mul, Int.mul_assoc] at hcancel
+    have hdvd : (1 : Int) % (p : Int) = 0 := by
+      have h1 : (1 : Int) = (p : Int) * ((natPow p (r - s - 1) : Int) * matVec Vinvd uVec ⟨k, hkn⟩ - matVec Ud vVec ⟨k, hkm⟩) := by
+        rw [Int.mul_sub]; omega
+      rw [h1, Int.mul_emod_right]
+    have hp_mod : (1 : Int) % (p : Int) = 1 := Int.emod_eq_of_lt (by omega) (by omega)
+    omega
+
+-- ============================================================================
+-- Section 6: Live [4, 8] (p=2), [9, 27] (p=3), K3 & K4 Bockstein Witnesses
+-- ============================================================================
+
+def eye2Mat : SparseMat :=
+  .node 0 [(0, 1)] .empty (.node 1 [(1, 1)] .empty .empty)
+
+def diag4_8_Mat : SparseMat :=
+  .node 0 [(0, 4)] .empty (.node 1 [(1, 8)] .empty .empty)
+
+def diag4_8_ds : BTree Int :=
+  .node 0 4 .empty (.node 1 8 .empty .empty)
+
+/-- Verified `2 × 2` `ExtendedSNFCert` for `diag(4, 8)` (`[2^2, 2^3]`). -/
+theorem diag4_8_extended_snf :
+    ExtendedSNFCert 2 2 2 diag4_8_ds diag4_8_Mat eye2Mat eye2Mat eye2Mat eye2Mat where
+  validM := by decide
+  validU := by decide
+  validUinv := by decide
+  validV := by decide
+  validVinv := by decide
+  snf_diag_valid := by decide
+  u_right_inv := by decide
+  u_left_inv := by decide
+  v_right_inv := by decide
+  v_left_inv := by decide
+  umv_eq_diag := by decide
+
+/-- Live `4 = 2^2` witness: survives `E_1`, exact order `4`, dies on `E_2`! -/
+theorem h3_4_p2_live_bockstein_r2 :
+    let K := twoTermComplex (toDense (m := 2) (n := 2) diag4_8_Mat)
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := 2) (n := 2) eye2Mat i ⟨0, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := 2) (n := 2) eye2Mat j ⟨0, by omega⟩
+    abNSmul (ccohomAbGrp K 2) (natPow 2 2) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 2 → abNSmul (ccohomAbGrp K 2) (natPow 2 s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 2 → IsBocksteinZr K 2 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 2 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow 2 s) y ∧ IsModPMult K 2 2 y) ∧
+    IsBocksteinZr K 2 2 (2 - 1) w ∧
+    ¬ IsBocksteinBr K 2 2 2 z.val ∧
+    IsBocksteinBr K 2 (2 + 1) 2 z.val :=
+  extendedSNF_bockstein_pr_torsion diag4_8_extended_snf (p := 2) (r := 2) (k := 0)
+    (by omega) (by omega) (by omega) (by omega) (by decide)
+
+/-- Live `8 = 2^3` witness: survives `E_1, E_2`, exact order `8`, dies on `E_3`! -/
+theorem h3_8_p2_live_bockstein_r3 :
+    let K := twoTermComplex (toDense (m := 2) (n := 2) diag4_8_Mat)
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := 2) (n := 2) eye2Mat i ⟨1, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := 2) (n := 2) eye2Mat j ⟨1, by omega⟩
+    abNSmul (ccohomAbGrp K 2) (natPow 2 3) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 3 → abNSmul (ccohomAbGrp K 2) (natPow 2 s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 3 → IsBocksteinZr K 2 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 3 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow 2 s) y ∧ IsModPMult K 2 2 y) ∧
+    IsBocksteinZr K 2 3 (2 - 1) w ∧
+    ¬ IsBocksteinBr K 2 3 2 z.val ∧
+    IsBocksteinBr K 2 (3 + 1) 2 z.val :=
+  extendedSNF_bockstein_pr_torsion diag4_8_extended_snf (p := 2) (r := 3) (k := 1)
+    (by omega) (by omega) (by omega) (by omega) (by decide)
+
+def diag9_27_Mat : SparseMat :=
+  .node 0 [(0, 9)] .empty (.node 1 [(1, 27)] .empty .empty)
+
+def diag9_27_ds : BTree Int :=
+  .node 0 9 .empty (.node 1 27 .empty .empty)
+
+/-- Verified `2 × 2` `ExtendedSNFCert` for `diag(9, 27)` (`[3^2, 3^3]`). -/
+theorem diag9_27_extended_snf :
+    ExtendedSNFCert 2 2 2 diag9_27_ds diag9_27_Mat eye2Mat eye2Mat eye2Mat eye2Mat where
+  validM := by decide
+  validU := by decide
+  validUinv := by decide
+  validV := by decide
+  validVinv := by decide
+  snf_diag_valid := by decide
+  u_right_inv := by decide
+  u_left_inv := by decide
+  v_right_inv := by decide
+  v_left_inv := by decide
+  umv_eq_diag := by decide
+
+/-- Live `9 = 3^2` witness: survives `E_1`, exact order `9`, dies on `E_2`! -/
+theorem h4_9_p3_live_bockstein_r2 :
+    let K := twoTermComplex (toDense (m := 2) (n := 2) diag9_27_Mat)
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := 2) (n := 2) eye2Mat i ⟨0, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := 2) (n := 2) eye2Mat j ⟨0, by omega⟩
+    abNSmul (ccohomAbGrp K 2) (natPow 3 2) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 2 → abNSmul (ccohomAbGrp K 2) (natPow 3 s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 2 → IsBocksteinZr K 3 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 2 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow 3 s) y ∧ IsModPMult K 2 3 y) ∧
+    IsBocksteinZr K 3 2 (2 - 1) w ∧
+    ¬ IsBocksteinBr K 3 2 2 z.val ∧
+    IsBocksteinBr K 3 (2 + 1) 2 z.val :=
+  extendedSNF_bockstein_pr_torsion diag9_27_extended_snf (p := 3) (r := 2) (k := 0)
+    (by omega) (by omega) (by omega) (by omega) (by decide)
+
+/-- Live `27 = 3^3` witness: survives `E_1, E_2`, exact order `27`, dies on `E_3`! -/
+theorem h4_27_p3_live_bockstein_r3 :
+    let K := twoTermComplex (toDense (m := 2) (n := 2) diag9_27_Mat)
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := 2) (n := 2) eye2Mat i ⟨1, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := 2) (n := 2) eye2Mat j ⟨1, by omega⟩
+    abNSmul (ccohomAbGrp K 2) (natPow 3 3) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 3 → abNSmul (ccohomAbGrp K 2) (natPow 3 s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 3 → IsBocksteinZr K 3 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 3 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow 3 s) y ∧ IsModPMult K 2 3 y) ∧
+    IsBocksteinZr K 3 3 (2 - 1) w ∧
+    ¬ IsBocksteinBr K 3 3 2 z.val ∧
+    IsBocksteinBr K 3 (3 + 1) 2 z.val :=
+  extendedSNF_bockstein_pr_torsion diag9_27_extended_snf (p := 3) (r := 3) (k := 1)
+    (by omega) (by omega) (by omega) (by omega) (by decide)
+
+/-- Live `K_3` (`30 × 36`) char-3 Bockstein page-1 witness (`3 = 3^1`, `k = 27`). -/
+theorem k3_char3_live_bockstein_r1 :
+    let K := twoTermComplex (toDense (m := 30) (n := 36) NilplieCert.K3Char3Cert.d2_neg2_M)
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := 30) (n := 30) NilplieCert.K3Char3Cert.d2_neg2_Uinv i ⟨27, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := 36) (n := 36) NilplieCert.K3Char3Cert.d2_neg2_V j ⟨27, by omega⟩
+    abNSmul (ccohomAbGrp K 2) (natPow 3 1) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 1 → abNSmul (ccohomAbGrp K 2) (natPow 3 s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 1 → IsBocksteinZr K 3 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 1 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow 3 s) y ∧ IsModPMult K 2 3 y) ∧
+    IsBocksteinZr K 3 1 (2 - 1) w ∧
+    ¬ IsBocksteinBr K 3 1 2 z.val ∧
+    IsBocksteinBr K 3 (1 + 1) 2 z.val :=
+  extendedSNF_bockstein_pr_torsion NilplieCert.K3Char3Cert.d2_neg2_extended_snf
+    (p := 3) (r := 1) (k := 27) (by omega) (by omega) (by omega) (by omega) (by decide)
+
+/-- Live `K_4` (`226 × 186`) char-3 Bockstein page-1 witness (`3 = 3^1`, `k = 175`). -/
+theorem k4_char3_live_bockstein_r1 :
+    let K := twoTermComplex (toDense (m := 226) (n := 186) NilplieCert.K4Char3Cert.d2_neg2_M)
+    let z : CCocycle K 2 := ⟨fun i => toDense (m := 226) (n := 226) NilplieCert.K4Char3Cert.d2_neg2_Uinv i ⟨175, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => toDense (m := 186) (n := 186) NilplieCert.K4Char3Cert.d2_neg2_V j ⟨175, by omega⟩
+    abNSmul (ccohomAbGrp K 2) (natPow 3 1) (ccohomClass K z) = (ccohomAbGrp K 2).zero ∧
+    (∀ s : Nat, s < 1 → abNSmul (ccohomAbGrp K 2) (natPow 3 s) (ccohomClass K z) ≠ (ccohomAbGrp K 2).zero) ∧
+    (∀ s : Nat, s < 1 → IsBocksteinZr K 3 s (2 - 1) w) ∧
+    (∀ s : Nat, s < 1 → ∃ y : K.C 2,
+      (K.dIn 2).toFun w = abNSmul (K.ab 2) (natPow 3 s) y ∧ IsModPMult K 2 3 y) ∧
+    IsBocksteinZr K 3 1 (2 - 1) w ∧
+    ¬ IsBocksteinBr K 3 1 2 z.val ∧
+    IsBocksteinBr K 3 (1 + 1) 2 z.val :=
+  extendedSNF_bockstein_pr_torsion NilplieCert.K4Char3Cert.d2_neg2_extended_snf
+    (p := 3) (r := 1) (k := 175) (by omega) (by omega) (by omega) (by omega) (by decide)
+
 end NilplieCert.HomologyBridge

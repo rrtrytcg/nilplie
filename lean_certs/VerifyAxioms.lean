@@ -132,3 +132,12 @@ import NilplieCert
 #print axioms NilplieCert.HomologyBridge.heisenberg_e3_xy_eq_zero
 #print axioms NilplieCert.HomologyBridge.k4_char3_bockstein_no_lift
 #print axioms NilplieCert.HomologyBridge.heisenberg_nilplie_summary
+#print axioms NilplieCert.Homology.bockstein_pr_torsion_page_r
+#print axioms NilplieCert.Homology.bockstein_killed_iff_p_primary
+#print axioms NilplieCert.HomologyBridge.extendedSNF_bockstein_pr_torsion
+#print axioms NilplieCert.HomologyBridge.h3_4_p2_live_bockstein_r2
+#print axioms NilplieCert.HomologyBridge.h3_8_p2_live_bockstein_r3
+#print axioms NilplieCert.HomologyBridge.h4_9_p3_live_bockstein_r2
+#print axioms NilplieCert.HomologyBridge.h4_27_p3_live_bockstein_r3
+#print axioms NilplieCert.HomologyBridge.k3_char3_live_bockstein_r1
+#print axioms NilplieCert.HomologyBridge.k4_char3_live_bockstein_r1
