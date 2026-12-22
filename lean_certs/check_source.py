@@ -108,19 +108,29 @@ def check_lean_sources() -> None:
     if prelude_imports:
         raise AssertionError(f"LAYER VIOLATION: Prelude.lean must have zero imports, got {prelude_imports}")
 
-    # 2. Every leaf cert module may import ONLY NilplieCert.Prelude (no cross-cert coupling).
+    # 2. Dedicated top-level bridge module may import Prelude, Homology, and leaf certs.
+    #    Every other leaf cert module may import ONLY NilplieCert.Prelude (no cross-cert coupling).
+    bridge_allowed = {f"NilplieCert.{p.stem}" for p in lib_dir.glob("*.lean") if p.stem != "HomologyBridge"}
     for p in sorted(lib_dir.glob("*.lean")):
         if p.name == "Prelude.lean":
             continue
         imps = _extract_imports(_strip_lean_comments(p.read_text(encoding="utf-8")))
+        if p.name == "HomologyBridge.lean":
+            bad = [imp for imp in imps if imp not in bridge_allowed]
+            if bad:
+                raise AssertionError(
+                    f"LAYER VIOLATION: HomologyBridge.lean has unexpected imports: {bad}"
+                )
+            continue
         bad = [imp for imp in imps if imp != "NilplieCert.Prelude"]
         if bad:
             raise AssertionError(
                 f"LAYER VIOLATION: leaf cert {p.name} may import only NilplieCert.Prelude, got {bad}"
             )
 
+    leaf_count = len(expected_mods) - (2 if "NilplieCert.HomologyBridge" in expected_mods else 1)
     print(f"SOURCE PASS: {len(prod_files)} production Lean files, all reachable, zero forbidden tokens")
-    print(f"LAYER PASS: Prelude has 0 imports; all {len(expected_mods) - 1} leaf certs depend solely on Prelude")
+    print(f"LAYER PASS: Prelude has 0 imports; all {leaf_count} leaf certs depend solely on Prelude")
 
 
 def check_statements_no_wrappers() -> None:

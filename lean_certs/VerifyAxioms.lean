@@ -116,3 +116,6 @@ import NilplieCert
 #print axioms NilplieCert.Homology.cohomClass_ne_zero_of_pairing
 #print axioms NilplieCert.Homology.cohomClass_ne_zero_of_modP_pairing
 #print axioms NilplieCert.Homology.bockstein_p_torsion_criterion
+#print axioms NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion
+#print axioms NilplieCert.HomologyBridge.k3_char3_live_torsion
+#print axioms NilplieCert.HomologyBridge.k4_char3_live_torsion

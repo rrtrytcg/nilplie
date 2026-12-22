@@ -3,11 +3,13 @@ NilplieCert.Homology	NilplieCert.Homology.FirstQuadSS.noConfusion	propext,Quot.s
 NilplieCert.Prelude	NilplieCert.BTree.rec	
 NilplieCert.Prelude	NilplieCert.evalC2Aux._sunfold	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.isIdentityRange_lookup.match_1_1	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD._proof_2	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp._proof_8	propext,Quot.sound
 NilplieCert.RefuteK2QCentNeComm	NilplieCert.RefuteK2QCentNeComm.refutation_nullity_diff	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbIso.mk.injEq	propext
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_m2_snf_trivial	propext,Classical.choice,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_3_V	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abIntVec._proof_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ssHomAbGrp._proof_9	propext,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_m1_R	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_m2_snf_trivial	propext,Classical.choice,Quot.sound
@@ -45,6 +47,7 @@ NilplieCert.Prelude	NilplieCert.matGet.eq_1
 NilplieCert.Homology	NilplieCert.Homology.AbutmentMor.casesOn	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.checkSNFDivAux._sunfold	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_std_C1_rank	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_ite_eq._proof_1_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.SSMorphism.mk.sizeOf_spec	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.TrivialSNFRightInvCert.mk	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.SSPage.dIn._proof_2	propext,Quot.sound
@@ -66,6 +69,7 @@ NilplieCert.Homology	NilplieCert.Homology.SSPage.d_comp_d_zero
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_C1_comb	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.torsionCount._sunfold	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.SSPageMor._sizeOf_inst	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k3_char3_live_torsion._proof_1_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.inF_mono_le._proof_1_1	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.rowGet.eq_2	
 NilplieCert.Prelude	NilplieCert.isZeroRange	propext,Classical.choice,Quot.sound
@@ -76,6 +80,7 @@ NilplieCert.Prelude	NilplieCert.isDiagMat	propext,Classical.choice,Quot.sound
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_C2_Ksub	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.rowGet_addScaledRow	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.List.filter.match_1.eq_1	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermC.match_1	
 NilplieCert.Prelude	NilplieCert.evalC2Aux._f	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbIso.hom	
 NilplieCert.Homology	NilplieCert.Homology.filtHAbGrp._proof_9	propext,Quot.sound
@@ -86,6 +91,8 @@ NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_cut2v2_2
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_3_extended_snf	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.add_comm	
 NilplieCert.Homology	NilplieCert.Homology.AbIso.recOn	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_ite_eq._proof_1_2	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermAb	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.lam_annihilates_im	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_cut2v2_1_snf_trivial	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.filtHAbGrp._proof_1	propext,Quot.sound
@@ -130,6 +137,7 @@ NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.validSq	propext,Clas
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_cut2v2_1_Q	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.keysStrictlyAfter_addScaledRow.match_1_1	
 NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.pairing_nonzero	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.matVecHom	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.filteredAbutment._proof_7	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.inF_mono_le._proof_1_2	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.eAbGrp._proof_8	propext,Quot.sound
@@ -160,6 +168,7 @@ NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_cut2v2_2
 NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.rec	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.TrivialSNFFactorizationCert	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_cut2v2_3_M	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k4_char3_live_torsion._proof_1_1	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.ModPRankCert.Ksub_linked	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_tw_C2_Ksub	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.finSumInt_congr	propext
@@ -170,6 +179,7 @@ NilplieCert.Homology	NilplieCert.Homology.AbIso._sizeOf_1
 NilplieCert.Homology	NilplieCert.Homology.abutment_filt_iso._proof_1_2	propext,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_m3_R	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_std_C0_KsubInv	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.matVecHom._proof_1	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.ModPNullityNeTargetCert.recOn	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.stepMapHom._proof_3	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.isZr_succ_imp_isZr._proof_1_1	propext,Quot.sound
@@ -179,6 +189,7 @@ NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.finSumInt_zero._p
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_2_V	
 NilplieCert.Homology	NilplieCert.Homology.SSPage.dIn._proof_1	propext,Quot.sound
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.tw_m4_M	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion._proof_1_1	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.checkSqRowAux.match_1	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.std_m3_snf_trivial	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.toDense_sparseMul	propext,Classical.choice,Quot.sound
@@ -242,12 +253,14 @@ NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.isValidMatRange_l
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_tw_C2_K	
 NilplieCert.Homology	NilplieCert.Homology.SSPageMor.noConfusion	
 NilplieCert.Prelude	NilplieCert.BTree.casesOn	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.ExtendedSNFCert.validVinv	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.ModPNullityDiffCert.rank1	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	_private.NilplieCert.Homology.0.NilplieCert.Homology.ssPageOf_dIn_rep	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex.casesOn	
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_1_extended_snf	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.BTree.node.injEq	propext
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.matVec	propext
 NilplieCert.Prelude	NilplieCert.isIdentityRange.eq_1	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.filtHAbGrp._proof_10	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.castC_neg	
@@ -261,6 +274,7 @@ NilplieCert.Prelude	NilplieCert.TrivialSNFRightInvCert.rec	propext,Classical.cho
 NilplieCert.Prelude	NilplieCert.ExtendedSNFCert.rec	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.stepMapHom._proof_11	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbHom.map_zero	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.twoTermComplex._proof_2	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.ModPNullityNeTargetCert.mk	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.nodup_length_le_of_subset._proof_1_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex._sizeOf_inst	
@@ -296,6 +310,7 @@ NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_no_mod2_rank_preserving_equiv	pr
 NilplieCert.Homology	NilplieCert.Homology.FirstQuadSS.mk.noConfusion	propext,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.keysStrictlyAfter_mono	
 NilplieCert.Homology	NilplieCert.Homology.stepMapHom_bijective._proof_1_1	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k4_char3_live_torsion._proof_2	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp._proof_1	
 NilplieCert.Prelude	NilplieCert.insertEntry._f	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.KeysStrictlyAfter._sunfold	
@@ -361,6 +376,7 @@ NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_m2_R
 NilplieCert.Homology	NilplieCert.Homology.isZr_zero_of_neg	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.abIsoSymm._proof_1	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_cut2v2_1_Lp	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermC	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_cut2v2_1_P	
 NilplieCert.Prelude	NilplieCert.TrivialSNFFactorizationCert.validP	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.FirstQuadSS.page	propext,Quot.sound
@@ -403,6 +419,7 @@ NilplieCert.Prelude	NilplieCert.instDecidableEqBTree.decEq._unsafe_rec
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_m4_snf_trivial	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.casesOn	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.rowDot_eq_finSumInt.match_1_1	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD._proof_4	
 NilplieCert.Prelude	NilplieCert.instDecidableEqBTree.decEq._proof_3	
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_m2_M	
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.mk._flat_ctor	
@@ -411,17 +428,23 @@ NilplieCert.Prelude	NilplieCert.TrivialSNFFactorizationCert.mk	propext,Classical
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp._proof_4	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_C0_Ksub	
 NilplieCert.Homology	NilplieCert.Homology.ccohomSetoid._proof_1	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.twoTermComplex._proof_3	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_add	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.rec	
 NilplieCert.Prelude	NilplieCert.ModPRankCert.casesOn	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.torsionCount._f	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abUnit	
 NilplieCert.Prelude	NilplieCert.addScaledRow.eq_1	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.ExtendedSNFCert.mk._flat_ctor	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_cut2v2_3_snf_trivial	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.Homology.abNSmul.eq_2	
 NilplieCert.Homology	NilplieCert.Homology.filteredAbutment._proof_10	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.instDecidableEqBTree.decEq.match_1	
 NilplieCert.Homology	NilplieCert.Homology.zeeman_einf_from_abutment._proof_1_2	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.twoTermComplex	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex.dIn._proof_3	propext,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_m3_snf_trivial	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abIntVec._proof_4	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.finSumInt.eq_1	propext
 NilplieCert.Homology	NilplieCert.Homology.dShift._proof_2	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.SSPage.dIn._proof_3	propext,Quot.sound
@@ -429,6 +452,7 @@ NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.rowDot_eq_finSumI
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_2_U	
 NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.validD2	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex.noConfusionType	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion._proof_1_2	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.BTree.map._f	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.std_cut2v2_3_Q	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.keysStrictlyAfter_of_isSortedRowAux.match_1_1	propext,Classical.choice,Quot.sound
@@ -447,6 +471,7 @@ NilplieCert.Homology	NilplieCert.Homology.FirstQuadSS._sizeOf_1	propext,Quot.sou
 NilplieCert.Homology	NilplieCert.Homology.SSMorphism.casesOn	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.comb2Rows._sunfold	propext,Classical.choice,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_cut2v2_3_P	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD._proof_3	
 NilplieCert.Homology	NilplieCert.Homology.SSPage.mk.noConfusion	
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp._proof_7	propext,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.keysStrictlyAfter_of_isSortedRowAux	propext,Classical.choice,Quot.sound
@@ -462,6 +487,7 @@ NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_cut2v2_3
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment.top_zero	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment._sizeOf_1	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.BTree.size._unsafe_rec	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k4_char3_live_torsion._proof_1	propext,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_2_diag	
 NilplieCert.Homology	NilplieCert.Homology.filteredAbutment._proof_2	propext,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.isIdentityRange_lookup	propext,Classical.choice,Quot.sound
@@ -475,6 +501,7 @@ NilplieCert.Prelude	NilplieCert.ExtendedSNFCert.nullityQ	propext,Classical.choic
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_m1_R	
 NilplieCert.Prelude	NilplieCert.isSubmatrixRange._sunfold	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.dShift_isDr._proof_1_2	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_add._proof_1_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.mk.inj	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.isZeroRange_lookup	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.BTree.brecOn	
@@ -484,6 +511,7 @@ NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.rowGet_eq_zero_of
 NilplieCert.Homology	NilplieCert.Homology.SSMorphism	propext,Quot.sound
 NilplieCert.RefuteQ6ObsZ	NilplieCert.RefuteQ6ObsZ.refutation_obstructed_deformation	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.comb2Rows	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_zero	propext
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_no_mod2_rank_preserving_equiv	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_cut2v2_2_snf_trivial	propext,Classical.choice,Quot.sound
 NilplieCert.RefuteQ6ObsF2	NilplieCert.RefuteQ6ObsF2.obs_d2	
@@ -495,6 +523,7 @@ NilplieCert.Homology	NilplieCert.Homology.AbGrp.zero
 NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.sq_is_gerstenhaber	propext,Classical.choice,Quot.sound
 NilplieCert.K4Char3Cert	NilplieCert.K4Char3Cert.d2_neg2_extended_snf	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.List.filter.match_1.splitter	
+NilplieCert.HomologyBridge	NilplieCert.Homology.abNSmul.eq_1	
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment.proj_surj	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.isDiagRange._sunfold	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.ModPNullityDiffCert.rec	propext,Classical.choice,Quot.sound
@@ -564,6 +593,7 @@ NilplieCert.Prelude	NilplieCert.TrivialSNFFactorizationCert.recOn	propext,Classi
 NilplieCert.Homology	NilplieCert.Homology.AbGrp	
 NilplieCert.Prelude	NilplieCert.ModPNullityNeTargetCert	
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_m2_M	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abIntVec	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.abNSmul	
 NilplieCert.Prelude	NilplieCert.mulOptMod	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.dShift	propext,Quot.sound
@@ -590,6 +620,8 @@ NilplieCert.Homology	NilplieCert.Homology.SSPageMor.rec
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_tw_C1_sub	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.length_erase_of_mem._simp_1_2	propext
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.noConfusionType	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_ite_eq	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_mul_left	propext
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.tw_cut2v2_2_M	
 NilplieCert.Homology	NilplieCert.Homology.ssHomAbGrp._proof_8	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbIso.ctorIdx	
@@ -605,12 +637,14 @@ NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_tw_C0_rank	propext,Classical.cho
 NilplieCert.Homology	NilplieCert.Homology.filtHProj._proof_8	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.allDistinctLt	
 NilplieCert.Prelude	NilplieCert.instReprBTree.repr	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k4_char3_live_torsion	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CCocycle	
 NilplieCert.Prelude	NilplieCert.mulRowAux	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.insertEntry.eq_1	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp._proof_3	propext,Quot.sound
 NilplieCert.RefuteK2QCentNeComm	NilplieCert.RefuteK2QCentNeComm.qcent_KsubInv	
 NilplieCert.Homology	NilplieCert.Homology.isBr_imp_isZr	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD.match_1	
 NilplieCert.Prelude	NilplieCert.BTree.recOn	
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex.noConfusion	
 NilplieCert.Prelude	NilplieCert.BTree.brecOn.eq	
@@ -628,6 +662,7 @@ NilplieCert.Prelude	NilplieCert.ModPNullityNeTargetCert.rankCert	propext,Classic
 NilplieCert.Homology	NilplieCert.Homology.EInf	propext,Quot.sound
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.tw_cut2v2_2_P	
 NilplieCert.Homology	NilplieCert.Homology.abNSmul._unsafe_rec	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_ite_eq._proof_1_3	propext,Quot.sound
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.std_cut2v2_3_Lp	
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp._proof_2	
 NilplieCert.Prelude	NilplieCert.rowGet.eq_1	
@@ -640,6 +675,7 @@ NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_cut2v2_1
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.mk.noConfusion	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.std_cut2v2_2_Rq	
 NilplieCert.Prelude	NilplieCert.instDecidableEqBTree	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k3_char3_live_torsion._proof_1	propext,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_m1_M	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_C0_comb	propext,Classical.choice,Quot.sound
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_tw_C1_KsubInv	
@@ -779,6 +815,8 @@ NilplieCert.RefuteF23Char5H2	NilplieCert.RefuteF23Char5H2.d2_f23_M
 NilplieCert.Homology	NilplieCert.Homology.SSMorphism.mk._flat_ctor	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.rowDot.eq_1	
 NilplieCert.Homology	NilplieCert.Homology.cohomClass_ne_zero_of_pairing	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.abNSmul_intVec_apply	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abIntVec.eq_1	propext,Quot.sound
 NilplieCert.RefuteQ6ObsZ	NilplieCert.RefuteQ6ObsZ.obs_lam	
 NilplieCert.Prelude	NilplieCert.finSumInt	propext
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.inF_castC	
@@ -811,10 +849,12 @@ NilplieCert.RefuteQ6ObsF2	NilplieCert.RefuteQ6ObsF2.obs_lam
 NilplieCert.Homology	NilplieCert.Homology.ss_col0_no_bdry	propext,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_m2_snf_trivial	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.compC2List._f	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion._proof_1_4	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.instDecidableEqBTree.decEq._proof_2	
 NilplieCert.Homology	NilplieCert.Homology.AbHom.mk	
 NilplieCert.Prelude	NilplieCert.BTree.ctorIdx._impl	
 NilplieCert.Prelude	NilplieCert.mulRowModAux._unsafe_rec	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion._proof_1_3	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.filtHAbGrp._proof_6	propext,Quot.sound
 NilplieCert.RefuteK2QCentNeComm	NilplieCert.RefuteK2QCentNeComm.comm_M	
 NilplieCert.Prelude	NilplieCert.isSortedRow	propext,Classical.choice,Quot.sound
@@ -863,6 +903,7 @@ NilplieCert.Prelude	NilplieCert.isValidMatRange	propext,Classical.choice,Quot.so
 NilplieCert.Prelude	NilplieCert.ModPRankCert.kerCols_ok	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.add	
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment.rec	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD._proof_5	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_std_C3_rank	propext,Classical.choice,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.std_m1_M	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_m4_R	
@@ -914,6 +955,7 @@ NilplieCert.Prelude	NilplieCert.TrivialSNFRightInvCert.dense_right_inv	propext,C
 NilplieCert.Homology	NilplieCert.Homology.AbIso.mk.inj	
 NilplieCert.Prelude	NilplieCert.BTree.map._unsafe_rec	
 NilplieCert.Homology	NilplieCert.Homology.abutment_filt_iso	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k3_char3_live_torsion	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.fin4Coords.eq_1	
 NilplieCert.Prelude	NilplieCert.addScaledRow	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.insertEntryMod._f	propext,Classical.choice,Quot.sound
@@ -930,10 +972,12 @@ NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_C2_rank	propext,Cl
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.zero_add	
 NilplieCert.Homology	NilplieCert.Homology.eSetoid	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.abutment_filt_iso._proof_1_1	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_neg	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.BTree.brecOn.go	
 NilplieCert.Homology	NilplieCert.Homology.AbGrp.recOn	
 NilplieCert.Prelude	NilplieCert.mulRowModAux._f	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.FirstQuadSS.mk.inj	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_mul_right	propext
 NilplieCert.Homology	NilplieCert.Homology.filtHProj._proof_3	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.BoundedFilteredComplex.inF_add	
 NilplieCert.Prelude	NilplieCert.GerstenhaberObstructionCert.p_valid	propext,Classical.choice,Quot.sound
@@ -955,6 +999,7 @@ NilplieCert.RefuteQ6ObsF2	NilplieCert.RefuteQ6ObsF2.obs_sq
 NilplieCert.Homology	NilplieCert.Homology.ccohomAbGrp.match_1	propext,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.List.filter.match_1.eq_2	
 NilplieCert.Homology	NilplieCert.Homology.EMod	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.matVec_smul	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.insertEntry.eq_2	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.BTree.map.eq_1	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.mem_erase_of_ne._simp_1_2	propext
@@ -967,11 +1012,13 @@ NilplieCert.K3Char3Cert	NilplieCert.K3Char3Cert.d2_neg2_extended_snf	propext,Cla
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_tw_C3	
 NilplieCert.Homology	NilplieCert.Homology.zeeman_einf_from_abutment	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex.dIn._proof_1	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.matVec_id	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.filteredSS._proof_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.castC_trans	
 NilplieCert.Prelude	NilplieCert.fin4Coords	
 NilplieCert.Prelude	NilplieCert.rowDot.match_1	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_std_C1_sub	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.matVec_mul	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.extractRowAux._unsafe_rec	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ssHomAbGrp._proof_6	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.isDiagRange.eq_2	propext,Classical.choice,Quot.sound
@@ -1020,6 +1067,7 @@ NilplieCert.Homology	NilplieCert.Homology.filtHProj._proof_2	propext,Quot.sound
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_3_diag	
 NilplieCert.Homology	_private.NilplieCert.Homology.0.NilplieCert.Homology.ssPageOf_dIn_rep._proof_1	propext,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.tw_cut2v2_2_P	
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_neg._proof_1_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ssHomClass	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.instReprBTree	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_S1	
@@ -1027,6 +1075,7 @@ NilplieCert.K3Char3Cert	NilplieCert.K3Char3Cert.d2_neg2_Vinv
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.isZeroRange_lookup._f	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.CochainComplex.ab	
 NilplieCert.Prelude	NilplieCert.mulRowModAux._sunfold	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermD._proof_1	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.finSumInt_congr.match_1_1	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_std_C2_subInv	
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_tw_C3_KsubInv	
@@ -1070,6 +1119,7 @@ NilplieCert.Homology	NilplieCert.Homology.FirstQuadSS.casesOn	propext,Quot.sound
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.keysStrictlyAfter_insertEntry._f	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.abNSmul_map	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.keysStrictlyAfter_mulRowAux.match_1_1	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.twoTermComplex._proof_1	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.ssHomAbGrp._proof_3	propext,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_cut2v2_2_Rq	
 NilplieCert.Prelude	NilplieCert.compC2List._sunfold	propext,Classical.choice,Quot.sound
@@ -1091,11 +1141,13 @@ NilplieCert.Homology	NilplieCert.Homology.AbGrp.noConfusion
 NilplieCert.RefuteF23Char5H2	NilplieCert.RefuteF23Char5H2.refutation_nullity_ne_target	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.rowGet._unsafe_rec	
 NilplieCert.Prelude	NilplieCert.fin4Coords._proof_2	
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.k3_char3_live_torsion._proof_2	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.isDr_add	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.IsBijective	
 NilplieCert.Homology	NilplieCert.Homology.stepMapHom._proof_2	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.AbIso.noConfusionType	
 NilplieCert.Homology	NilplieCert.Homology.AbutmentMor._sizeOf_inst	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abIntVec._proof_3	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.isSubmatrixMod	propext,Classical.choice,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_cut2v2_2_Lp	
 NilplieCert.Homology	NilplieCert.Homology.eDiff._proof_2	propext,Quot.sound
@@ -1130,6 +1182,7 @@ NilplieCert.Prelude	NilplieCert.checkSNFDivAux	propext,Classical.choice,Quot.sou
 NilplieCert.Prelude	NilplieCert.ModPNullityDiffCert.mk._flat_ctor	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.dShift._proof_3	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.filteredAbutment._proof_14	propext,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.twoTermAb.match_1	
 NilplieCert.Prelude	NilplieCert.ModPRankCert.validKsubInv	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.stepMapHom	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.addScaledRowMod._unsafe_rec	propext,Classical.choice,Quot.sound
@@ -1152,6 +1205,7 @@ NilplieCert.Prelude	NilplieCert.evalC2Aux.match_1
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.std_cut2v2_3_M	
 NilplieCert.Homology	_private.NilplieCert.Homology.0.NilplieCert.Homology.ab_neg_zero	
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment.casesOn	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.Homology.AbGrp.mk.congr_simp	
 NilplieCert.Prelude	NilplieCert.BTree.size._f	
 NilplieCert.Homology	NilplieCert.Homology.filtHProj._proof_1	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.ModPRankCert.rec	propext,Classical.choice,Quot.sound
@@ -1178,12 +1232,14 @@ NilplieCert.RefuteQ6ObsF2	NilplieCert.RefuteQ6ObsF2.refutation_obstructed_deform
 NilplieCert.Prelude	NilplieCert.isZeroMat	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	_private.NilplieCert.Homology.0.NilplieCert.Homology.ab_eq_of_sub_zero	
 NilplieCert.Homology	NilplieCert.Homology.filteredAbutment._proof_17	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion	propext,Classical.choice,Quot.sound
 NilplieCert.Prelude	NilplieCert.allDistinctLt._sunfold	
 NilplieCert.H3_5_4_Torsion2v2Cert	NilplieCert.H3_5_4_Torsion2v2Cert.tw_cut2v2_2_has_2_torsion	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment.abF	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.rowDot.eq_2	
 NilplieCert.Homology	NilplieCert.Homology.ssHomAbGrp	propext,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.eAbGrp	propext,Quot.sound
+NilplieCert.HomologyBridge	NilplieCert.HomologyBridge.abIntVec._proof_2	propext,Quot.sound
 NilplieCert.RefuteK2QCentNeComm	NilplieCert.RefuteK2QCentNeComm.comm_rank_cert	propext,Classical.choice,Quot.sound
 NilplieCert.Homology	NilplieCert.Homology.FilteredAbutment.mk.sizeOf_spec	propext,Quot.sound
 NilplieCert.Prelude	NilplieCert.rowGet.match_1	
@@ -1278,6 +1334,7 @@ NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.std_cut2v2_2_Q
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.std_m2_M	
 NilplieCert.Prelude	NilplieCert.instDecidableEqBTree.decEq._proof_1	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_std_C3_rank	propext,Classical.choice,Quot.sound
+NilplieCert.HomologyBridge	_private.NilplieCert.HomologyBridge.0.NilplieCert.HomologyBridge.finSumInt_swap	propext,Quot.sound
 NilplieCert.TwoK3Cert	NilplieCert.TwoK3Cert.sep_std_C1_K	
 NilplieCert.Sunflower5Cert	NilplieCert.Sunflower5Cert.sep_tw_C3_K	
 NilplieCert.Prelude	_private.NilplieCert.Prelude.0.NilplieCert.finSumInt_zero._f	propext,Quot.sound

@@ -232,3 +232,45 @@ example (K : NilplieCert.Homology.CochainComplex) (n : Int) (p : Nat)
       (NilplieCert.Homology.ccohomAbGrp K n).zero ∧
     (∀ u : K.C (n - 1), w ≠ NilplieCert.Homology.abNSmul (K.ab (n - 1)) p u) :=
   NilplieCert.Homology.bockstein_p_torsion_criterion K n p z w htor hnondiv
+
+-- 12. Live ExtendedSNFCert -> bockstein_p_torsion_criterion bridge pins.
+example {m n r p k : Nat} {ds : NilplieCert.BTree Int} {M U Uinv V Vinv : NilplieCert.SparseMat}
+    (cert : NilplieCert.ExtendedSNFCert m n r ds M U Uinv V Vinv)
+    (hp : p ≥ 2) (hkm : k < m) (hkn : k < n)
+    (hdiag : ds.lookup 0 k = (p : Int)) :
+    let Md := NilplieCert.toDense (m := m) (n := n) M
+    let K := NilplieCert.HomologyBridge.twoTermComplex Md
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := m) (n := m) Uinv i ⟨k, hkm⟩, rfl⟩
+    let w : K.C (2 - 1) := fun j => NilplieCert.toDense (m := n) (n := n) V j ⟨k, hkn⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) p
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ u : K.C (2 - 1), w ≠ NilplieCert.Homology.abNSmul (K.ab (2 - 1)) p u) ∧
+    NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.extendedSNF_bockstein_p_torsion cert hp hkm hkn hdiag
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 30) (n := 36) NilplieCert.K3Char3Cert.d2_neg2_M)
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 30) (n := 30) NilplieCert.K3Char3Cert.d2_neg2_Uinv i ⟨27, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 36) (n := 36) NilplieCert.K3Char3Cert.d2_neg2_V j ⟨27, by omega⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) 3
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ u : K.C (2 - 1), w ≠ NilplieCert.Homology.abNSmul (K.ab (2 - 1)) 3 u) ∧
+    NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.k3_char3_live_torsion
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 226) (n := 186) NilplieCert.K4Char3Cert.d2_neg2_M)
+    let z : NilplieCert.Homology.CCocycle K 2 :=
+      ⟨fun i => NilplieCert.toDense (m := 226) (n := 226) NilplieCert.K4Char3Cert.d2_neg2_Uinv i ⟨175, by omega⟩, rfl⟩
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 186) (n := 186) NilplieCert.K4Char3Cert.d2_neg2_V j ⟨175, by omega⟩
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K 2) 3
+      (NilplieCert.Homology.ccohomClass K z) = (NilplieCert.Homology.ccohomAbGrp K 2).zero ∧
+    (∀ u : K.C (2 - 1), w ≠ NilplieCert.Homology.abNSmul (K.ab (2 - 1)) 3 u) ∧
+    NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.k4_char3_live_torsion
