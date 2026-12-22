@@ -1,7 +1,7 @@
 {
-  "title": "nilplie v0.5.0: Balanced 2|2 Cut-Channel Obstructions, Dense-Matrix Lean 4 TextbookBridge, and Zero-Lake Multi-Kernel Auto-Refutation",
+  "title": "nilplie v0.5.1: Exact-Rational Dual-Cone Certificates, partition_rank Bridge, and Lean 4 Contract/Layer CI Gates",
   "upload_type": "software",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "license": "MIT",
   "creators": [
     {
@@ -19,6 +19,8 @@
     "Dani-Mainkar graph Lie algebras",
     "3-uniform hypergraphs",
     "partition rank",
+    "dual cone",
+    "Farkas lemma",
     "Smith Normal Form",
     "Chevalley-Eilenberg cohomology",
     "Gerstenhaber obstructions",
@@ -26,5 +28,5 @@
     "Lean 4",
     "exact arithmetic"
   ],
-  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.5.0 adds: (1) four zero-float balanced 2|2 cut-channel obstruction invariants (product-input bond profile, merged-leg cut-subspace rank distribution, max-rank translation radical, and compression-algebra dichotomy) plus simultaneous two-cut coupling and CaDiCaL F_2 two-cut Pareto frontiers (`partition_rank.py`, `test_2v2_cut_obstruction.py`); (2) zero-Lake standalone `lean -o` + `LEAN_PATH` compilation and `--paranoid` 5-kernel replay (`leanchecker --fresh`, `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron`) in `certificates.py` / `sniper.py` / `cli.py`; (3) pure-kernel zero-Mathlib dense-matrix `TextbookBridge` semantic soundness theorems in `NilplieCert.Prelude` (`toDense_sparseMul`, `isIdentityMat_toDense`, `isZeroMat_toDense`, `isDiagMat_toDense`, `TrivialSNFRightInvCert.dense_right_inv`, `TrivialSNFFactorizationCert.dense_sound`, `ExtendedSNFCert.dense_sound`, 107 kernel-checked theorems across 10 modules); and (4) bundled census verification datasets covering all 208 graphs on |V| <= 6, all 1,044 graphs on |V| = 7 (856/856 non-threshold delta >= 1 separated, giving 980/980 for |V| <= 7 together with 124/124 on |V| <= 6), all 12,346 graphs on |V| = 8 (including all 191/191 non-threshold delta >= 1 graphs with m <= 8 separated), and all 2,177 3-uniform hypergraphs on n <= 6. 50/50 pytest tests passing; ruff 0 errors. GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.5.0"
+  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.5.1 updates v0.5.0 (10.5281/zenodo.25473798) with: (1) `nilplie.dual_cone` \u2014 zero-float minimal signed basis (FLINT `fmpq_mat`), Bland's-rule exact Phase-I Farkas simplex over `fractions.Fraction`, `s4_holden_system()` preset, and standalone zero-import pure-kernel Lean 4.36.0 membership/refutation emitters; (2) exact-rational `partition_rank` <-> `dual_cone` bridge (`certify_slice_combination_in_cone`, `certify_2v2_slice_profile_convex_hull_mod_p`); (3) permanent Lean 4 CI contract and layer-isolation gates (`lean_certs/CheckStatements.lean`, `lean_certs/CheckAllProjectAxioms.lean` + sorted `lean_certs/project-axioms.tsv` covering 815/815 accessible declarations strictly inside {propext, Classical.choice, Quot.sound}, and `lean_certs/check_source.py` enforcing source hygiene, import-layer isolation, zero-float AST compliance across all 24 Python source files, and emitted cert isolation). 60/60 pytest tests passing; ruff 0 errors. Zenodo DOI: https://doi.org/10.5281/zenodo.25510824 | GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.5.1"
 }

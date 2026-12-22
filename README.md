@@ -2,11 +2,20 @@
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25403231.svg)](https://doi.org/10.5281/zenodo.25403231)
-![Version](https://img.shields.io/badge/version-v0.5.0-1B365D)
+![Version](https://img.shields.io/badge/version-v0.5.1-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
 
 Exact-arithmetic ($\mathbb{Z}$ and $\mathbb{F}_p$, zero floating-point) Python library backed by `python-flint` for arbitrary Lie, right Leibniz, $\omega$-Lie, Lie superalgebra, and $k$-Lie / $k$-uniform hypergraph algebras, paired with an automated conjecture-sniping compiler (`nilplie snipe`) that turns counterexamples directly into standalone, zero-dependency, pure-kernel Lean 4.36.0 proofs and `REFUTATION_BUNDLE/` packages.
+
+## What Is New in `v0.5.1`
+
+1. **Exact-Rational Dual-Cone Certificates (`src/nilplie/dual_cone.py`):**
+   - Zero-float `flint.fmpq_mat` + `fractions.Fraction` minimal signed basis (`compute_signed_basis`, `express_in_generators`), Bland's-rule exact Phase-I Farkas simplex (`solve_dual_cone_exact`), `s4_holden_system()` preset (Holden's 14-term signed basis, 48 branch functionals, Drury's $u$, and Asiryan's Section 5 counterexample), and standalone zero-import pure-kernel Lean 4.36.0 membership/refutation emitters (`emit_dual_cone_membership_lean`, `emit_dual_cone_refutation_lean`).
+2. **Exact-Rational `partition_rank` $\leftrightarrow$ `dual_cone` Bridge (`src/nilplie/partition_rank.py`):**
+   - Adds `certify_slice_combination_in_cone` and `certify_2v2_slice_profile_convex_hull_mod_p`, turning mod-$p$ balanced $2\mid 2$ slice-rank profiles and nonnegative-cone constraints into verified `DualConeMembership` / `DualConeRefutation` certificates with automatic standalone Lean 4.36.0 emission.
+3. **Permanent Lean 4 Contract, Layer-Isolation & Project-Axiom CI Gates (`lean_certs/`):**
+   - Adds `CheckStatements.lean` (`20` raw `example` checks, `0` custom wrappers), `CheckAllProjectAxioms.lean` + sorted `project-axioms.tsv` (`815/815` accessible declarations strictly inside `{propext, Classical.choice, Quot.sound}`), and `check_source.py` (source hygiene, reachability, import-layer isolation, zero-wrapper check, zero-float AST audit across all `24` Python source files, and emitted cert isolation), all enforced in GitHub Actions CI (`60/60` pytest passing).
 
 ## What Is New in `v0.5.0`
 
@@ -61,16 +70,16 @@ nilplie snipe --family plucker_bk2 --claim qder_eq_pure --min-n 4 --max-n 6 \
 
 ## Citation
 
-Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenodo.25403231`](https://doi.org/10.5281/zenodo.25403231)** (v0.5.0 Version DOI: [`10.5281/zenodo.25473798`](https://doi.org/10.5281/zenodo.25473798); previous snapshots: `v0.4.0` at [`10.5281/zenodo.25438413`](https://doi.org/10.5281/zenodo.25438413), `v0.3.0` at [`10.5281/zenodo.25403934`](https://doi.org/10.5281/zenodo.25403934), `v0.2.0` at [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)).
+Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenodo.25403231`](https://doi.org/10.5281/zenodo.25403231)** (v0.5.1 Version DOI: [`10.5281/zenodo.25510824`](https://doi.org/10.5281/zenodo.25510824); previous snapshots: `v0.5.0` at [`10.5281/zenodo.25473798`](https://doi.org/10.5281/zenodo.25473798), `v0.4.0` at [`10.5281/zenodo.25438413`](https://doi.org/10.5281/zenodo.25438413), `v0.3.0` at [`10.5281/zenodo.25403934`](https://doi.org/10.5281/zenodo.25403934), `v0.2.0` at [`10.5281/zenodo.25403232`](https://doi.org/10.5281/zenodo.25403232)).
 
 ```bibtex
 @software{menet2026nilplie,
   author       = {Menet, Julien},
-  title        = {{nilplie v0.5.0: Balanced 2|2 Cut-Channel Obstructions, Dense-Matrix Lean 4 TextbookBridge, and Zero-Lake Multi-Kernel Auto-Refutation}},
+  title        = {{nilplie v0.5.1: Exact-Rational Dual-Cone Certificates, partition\_rank Bridge, and Lean 4 Contract/Layer CI Gates}},
   month        = dec,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {0.5.0},
+  version      = {0.5.1},
   doi          = {10.5281/zenodo.25403231},
   url          = {https://doi.org/10.5281/zenodo.25403231}
 }
