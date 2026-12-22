@@ -1,14 +1,16 @@
 # `nilplie` — Exact Integral Tensor, Partition-Rank & Deformation Engine, Complete Censuses, and Zero-Dep Lean 4 Auto-Refutation Compiler
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25403231.svg)](https://doi.org/10.5281/zenodo.25403231)
+[![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25403231-007ec6)](https://doi.org/10.5281/zenodo.25403231)
 ![Version](https://img.shields.io/badge/version-v0.5.1-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
 
 Exact-arithmetic ($\mathbb{Z}$ and $\mathbb{F}_p$, zero floating-point) Python library backed by `python-flint` for arbitrary Lie, right Leibniz, $\omega$-Lie, Lie superalgebra, and $k$-Lie / $k$-uniform hypergraph algebras, paired with an automated conjecture-sniping compiler (`nilplie snipe`) that turns counterexamples directly into standalone, zero-dependency, pure-kernel Lean 4.36.0 proofs and `REFUTATION_BUNDLE/` packages.
 
-$$0 \longrightarrow N \xrightarrow{\;i\;} \mathfrak{l} \twoheadrightarrow P \longrightarrow 0 \quad\Longrightarrow\quad \ell \cdot i^*(e) = 0 \qquad \bigl(e \in H^2(\mathfrak{l}; A),\; \text{spells }\mathbf{NilPlie}\bigr)$$
+$$
+0 \longrightarrow N \xrightarrow{i} \mathfrak{l} \twoheadrightarrow P \longrightarrow 0 \quad \Longrightarrow \quad \ell \cdot i^*(e) = 0 \qquad \bigl(e \in H^2(\mathfrak{l}; A),\ \text{spells }\mathbf{NilPlie}\bigr)
+$$
 
 ## What Is New in `v0.5.1`
 

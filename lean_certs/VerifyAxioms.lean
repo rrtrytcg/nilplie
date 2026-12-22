@@ -122,3 +122,13 @@ import NilplieCert
 #print axioms NilplieCert.HomologyBridge.gerstenhaber_cohom_ne_zero
 #print axioms NilplieCert.HomologyBridge.q6_obs_Z_live_cohom_ne_zero
 #print axioms NilplieCert.HomologyBridge.q6_obs_F2_live_cohom_ne_zero
+#print axioms NilplieCert.HomologyBridge.f23_char5_live_cohom_ne_zero
+#print axioms NilplieCert.HomologyBridge.bockstein_lift_is_cocycle
+#print axioms NilplieCert.HomologyBridge.bockstein_exact_at_modP
+#print axioms NilplieCert.HomologyBridge.k3_char3_bockstein_no_lift
+#print axioms NilplieCert.HomologyBridge.heisenberg_E2_20_nonzero
+#print axioms NilplieCert.HomologyBridge.heisenberg_d2_eq_xy
+#print axioms NilplieCert.HomologyBridge.heisenberg_d2_nonzero
+#print axioms NilplieCert.HomologyBridge.heisenberg_e3_xy_eq_zero
+#print axioms NilplieCert.HomologyBridge.k4_char3_bockstein_no_lift
+#print axioms NilplieCert.HomologyBridge.heisenberg_nilplie_summary

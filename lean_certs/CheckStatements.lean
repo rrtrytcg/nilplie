@@ -299,3 +299,44 @@ example :
       ⟨fun i => NilplieCert.toDense (m := 120) (n := 1) NilplieCert.RefuteQ6ObsF2.obs_sq i ⟨0, by omega⟩, rfl⟩
     NilplieCert.Homology.ccohomClass K sq ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
   NilplieCert.HomologyBridge.q6_obs_F2_live_cohom_ne_zero
+
+-- 14. RefuteF23Char5H2 (mod 5), Bockstein exactness, & Heisenberg Lie-HS transgression pins.
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 37) (n := 50) NilplieCert.RefuteF23Char5H2.d2_f23_M)
+    let z : NilplieCert.Homology.CCocycle K 2 := ⟨fun i => if i.val = 11 then 1 else 0, rfl⟩
+    NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K 2).zero :=
+  NilplieCert.HomologyBridge.f23_char5_live_cohom_ne_zero
+
+example (K : NilplieCert.Homology.CochainComplex) (n : Int) (p : Nat)
+    (htf : ∀ x : K.C (n + 1), NilplieCert.Homology.abNSmul (K.ab (n + 1)) p x = (K.ab (n + 1)).zero → x = (K.ab (n + 1)).zero)
+    (w : K.C (n - 1)) (z : K.C n)
+    (hd : (K.dIn n).toFun w = NilplieCert.Homology.abNSmul (K.ab n) p z) :
+    NilplieCert.Homology.CIsCocycle K n z :=
+  NilplieCert.HomologyBridge.bockstein_lift_is_cocycle K n p htf w z hd
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 30) (n := 36) NilplieCert.K3Char3Cert.d2_neg2_M)
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 36) (n := 36) NilplieCert.K3Char3Cert.d2_neg2_V j ⟨27, by omega⟩
+    ¬ ∃ (u w' : K.C (2 - 1)),
+        w = (K.ab (2 - 1)).add (NilplieCert.Homology.abNSmul (K.ab (2 - 1)) 3 u) w' ∧
+        (K.dIn 2).toFun w' = (K.ab 2).zero :=
+  NilplieCert.HomologyBridge.k3_char3_bockstein_no_lift
+
+noncomputable example : NilplieCert.Homology.FirstQuadSS :=
+  NilplieCert.HomologyBridge.heisenbergSS
+
+noncomputable example : NilplieCert.Homology.FilteredAbutment NilplieCert.HomologyBridge.heisenbergSS :=
+  NilplieCert.HomologyBridge.heisenbergAbutment
+
+example :
+    let K := NilplieCert.HomologyBridge.twoTermComplex
+      (NilplieCert.toDense (m := 226) (n := 186) NilplieCert.K4Char3Cert.d2_neg2_M)
+    let w : K.C (2 - 1) :=
+      fun j => NilplieCert.toDense (m := 186) (n := 186) NilplieCert.K4Char3Cert.d2_neg2_V j ⟨175, by omega⟩
+    ¬ ∃ (u w' : K.C (2 - 1)),
+        w = (K.ab (2 - 1)).add (NilplieCert.Homology.abNSmul (K.ab (2 - 1)) 3 u) w' ∧
+        (K.dIn 2).toFun w' = (K.ab 2).zero :=
+  NilplieCert.HomologyBridge.k4_char3_bockstein_no_lift

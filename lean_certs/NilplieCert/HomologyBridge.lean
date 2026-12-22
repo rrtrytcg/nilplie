@@ -4,6 +4,7 @@ import NilplieCert.K3Char3Cert
 import NilplieCert.K4Char3Cert
 import NilplieCert.RefuteQ6ObsZ
 import NilplieCert.RefuteQ6ObsF2
+import NilplieCert.RefuteF23Char5H2
 
 /-!
 # HomologyBridge: Live Instantiation of `NilplieCert.Homology` on Extended SNF Certs
@@ -575,5 +576,700 @@ theorem q6_obs_F2_live_cohom_ne_zero :
     omega
   exact cohomClass_ne_zero_of_modP_pairing K 2
     ⟨fun i => sqd i ⟨0, by omega⟩, rfl⟩ abInt lam inSub hvanish hnonzero
+
+-- ============================================================================
+-- Section 6: Live `f_{2,3}` (mod `5`) Nonzero Cohomology Class in `CCohom`
+-- ============================================================================
+
+private theorem f23_char5_row0_d2_mod5 :
+    ∀ k : Fin 50,
+      (toDense (m := 37) (n := 50) RefuteF23Char5H2.d2_f23_M ⟨11, by omega⟩ k +
+       toDense (m := 37) (n := 50) RefuteF23Char5H2.d2_f23_M ⟨20, by omega⟩ k +
+       toDense (m := 37) (n := 50) RefuteF23Char5H2.d2_f23_M ⟨24, by omega⟩ k) % 5 = 0 := by
+  decide
+
+/-- **Live `f_{2,3}` (mod `5`) Nonzero Cohomology Class in `CCohom`**
+    Using row `0` (`[(11, 1), (20, 1), (24, 1)]`) of the verified left-nullspace
+    `RefuteF23Char5H2.d2_f23_K` and `cohomClass_ne_zero_of_modP_pairing` (zero `Classical.choice`). -/
+theorem f23_char5_live_cohom_ne_zero :
+    let K := twoTermComplex (toDense (m := 37) (n := 50) RefuteF23Char5H2.d2_f23_M)
+    let z : CCocycle K 2 := ⟨fun i => if i.val = 11 then 1 else 0, rfl⟩
+    ccohomClass K z ≠ (ccohomAbGrp K 2).zero := by
+  let d2d := toDense (m := 37) (n := 50) RefuteF23Char5H2.d2_f23_M
+  let K := twoTermComplex d2d
+  let lam : AbHom (K.ab 2) abInt :=
+    { toFun := fun v => v ⟨11, by omega⟩ + v ⟨20, by omega⟩ + v ⟨24, by omega⟩
+      map_add := fun x y => by
+        change (x ⟨11, by omega⟩ + y ⟨11, by omega⟩) +
+               (x ⟨20, by omega⟩ + y ⟨20, by omega⟩) +
+               (x ⟨24, by omega⟩ + y ⟨24, by omega⟩) =
+               (x ⟨11, by omega⟩ + x ⟨20, by omega⟩ + x ⟨24, by omega⟩) +
+               (y ⟨11, by omega⟩ + y ⟨20, by omega⟩ + y ⟨24, by omega⟩)
+        omega }
+  let inSub : Int → Prop := fun x => (5 : Int) ∣ x
+  have hsum_dvd : ∀ {k : Nat} (f : Fin k → Int),
+      (∀ i, (5 : Int) ∣ f i) → (5 : Int) ∣ finSumInt f := by
+    intro k f hf
+    induction k with
+    | zero => exact ⟨0, rfl⟩
+    | succ m ih =>
+      simp only [finSumInt]
+      exact Int.dvd_add (hf 0) (ih (fun i => f i.succ) (fun i => hf i.succ))
+  have hvanish : ∀ w : K.C (2 - 1), inSub (lam.toFun ((K.dIn 2).toFun w)) := by
+    intro w
+    let wVec : Fin 50 → Int := w
+    have hlin : lam.toFun ((K.dIn 2).toFun w) =
+        finSumInt (fun j : Fin 50 =>
+          (d2d ⟨11, by omega⟩ j + d2d ⟨20, by omega⟩ j + d2d ⟨24, by omega⟩ j) * wVec j) := by
+      change finSumInt (fun j => d2d ⟨11, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨20, by omega⟩ j * wVec j) +
+             finSumInt (fun j => d2d ⟨24, by omega⟩ j * wVec j) = _
+      repeat rw [← finSumInt_add]
+      congr 1; funext j
+      repeat rw [Int.add_mul]
+    rw [hlin]
+    apply hsum_dvd
+    intro j
+    exact Int.dvd_mul_of_dvd_left (Int.dvd_of_emod_eq_zero (f23_char5_row0_d2_mod5 j))
+  have hnonzero : ¬ inSub (lam.toFun (fun i => if i.val = 11 then 1 else 0)) := by
+    change ¬ (5 : Int) ∣ ((1 : Int) + 0 + 0)
+    omega
+  exact cohomClass_ne_zero_of_modP_pairing K 2
+    ⟨fun i => if i.val = 11 then 1 else 0, rfl⟩ abInt lam inSub hvanish hnonzero
+
+-- ============================================================================
+-- Section 7: Integral-to-mod-`p` Bockstein Connecting Map & Exactness
+-- ============================================================================
+
+/-- **Bockstein Cocycle Lemma**:
+    For the short exact sequence `0 → C^* --·p--> C^* → C^* / p → 0` on any
+    `CochainComplex` that is `p`-torsion-free in degree `n + 1`, whenever a
+    mod-`p` cocycle `w ∈ C^{n-1}` satisfies `d(w) = p • z`, the lift `z ∈ C^n`
+    is automatically an integral cocycle (`CIsCocycle K n z`), defining
+    `β([w mod p]) := [z] ∈ H^n(K; ℤ)`. -/
+theorem bockstein_lift_is_cocycle (K : CochainComplex) (n : Int) (p : Nat)
+    (htf : ∀ x : K.C (n + 1), abNSmul (K.ab (n + 1)) p x = (K.ab (n + 1)).zero → x = (K.ab (n + 1)).zero)
+    (w : K.C (n - 1)) (z : K.C n)
+    (hd : (K.dIn n).toFun w = abNSmul (K.ab n) p z) :
+    CIsCocycle K n z := by
+  apply htf
+  rw [← abNSmul_map (K.d n) p z, ← hd]
+  exact K.d_dIn_zero n w
+
+/-- **Bockstein Exactness at `H^{n-1}(K; 𝔽_p)`**:
+    For `d(w) = p • z` on a `p`-torsion-free complex in degree `n`, the Bockstein
+    image `β([w mod p]) = [z]` vanishes in `H^n(K; ℤ)` **if and only if** `w`
+    decomposes as `w = p • u + w'` with `w'` an integral cocycle (`d(w') = 0`)
+    — i.e., `[w mod p]` lies in the image of `H^{n-1}(K; ℤ) → H^{n-1}(K; 𝔽_p)`! -/
+theorem bockstein_exact_at_modP (K : CochainComplex) (n : Int) (p : Nat)
+    (htf : ∀ x : K.C n, abNSmul (K.ab n) p x = (K.ab n).zero → x = (K.ab n).zero)
+    (w : K.C (n - 1)) (z : CCocycle K n)
+    (hd : (K.dIn n).toFun w = abNSmul (K.ab n) p z.val) :
+    ccohomClass K z = (ccohomAbGrp K n).zero ↔
+      ∃ (u w' : K.C (n - 1)),
+        w = (K.ab (n - 1)).add (abNSmul (K.ab (n - 1)) p u) w' ∧
+        (K.dIn n).toFun w' = (K.ab n).zero := by
+  constructor
+  · intro hzero
+    rcases Quotient.exact hzero with ⟨u, hu⟩
+    have hdu : (K.dIn n).toFun u = z.val := by
+      have hneg0 : (K.ab n).neg (K.ab n).zero = (K.ab n).zero := by
+        have h := (K.ab n).add_neg (K.ab n).zero
+        rwa [(K.ab n).zero_add] at h
+      have hadd0 : (K.ab n).add z.val (K.ab n).zero = z.val := by
+        rw [(K.ab n).add_comm]; exact (K.ab n).zero_add z.val
+      change (K.dIn n).toFun u = (K.ab n).add z.val ((K.ab n).neg (K.ab n).zero) at hu
+      rwa [hneg0, hadd0] at hu
+    refine ⟨u, (K.ab (n - 1)).add w ((K.ab (n - 1)).neg (abNSmul (K.ab (n - 1)) p u)), ?_, ?_⟩
+    · rw [(K.ab (n - 1)).add_comm (abNSmul _ _ _), (K.ab (n - 1)).add_assoc,
+          (K.ab (n - 1)).add_comm ((K.ab (n - 1)).neg _), (K.ab (n - 1)).add_neg,
+          (K.ab (n - 1)).add_comm, (K.ab (n - 1)).zero_add]
+    · have hneg_map : ∀ (a : K.C (n - 1)),
+          (K.dIn n).toFun ((K.ab (n - 1)).neg a) = (K.ab n).neg ((K.dIn n).toFun a) := fun a => by
+        have h1 : (K.ab n).add ((K.dIn n).toFun a) ((K.dIn n).toFun ((K.ab (n - 1)).neg a)) = (K.ab n).zero := by
+          rw [← (K.dIn n).map_add, (K.ab (n - 1)).add_neg, (K.dIn n).map_zero]
+        calc (K.dIn n).toFun ((K.ab (n - 1)).neg a)
+            = (K.ab n).add (K.ab n).zero ((K.dIn n).toFun ((K.ab (n - 1)).neg a)) := ((K.ab n).zero_add _).symm
+          _ = (K.ab n).add ((K.ab n).add ((K.ab n).neg ((K.dIn n).toFun a)) ((K.dIn n).toFun a))
+                ((K.dIn n).toFun ((K.ab (n - 1)).neg a)) := by
+                rw [(K.ab n).add_comm ((K.ab n).neg _), (K.ab n).add_neg]
+          _ = (K.ab n).add ((K.ab n).neg ((K.dIn n).toFun a))
+                ((K.ab n).add ((K.dIn n).toFun a) ((K.dIn n).toFun ((K.ab (n - 1)).neg a))) :=
+                (K.ab n).add_assoc _ _ _
+          _ = (K.ab n).neg ((K.dIn n).toFun a) := by
+                rw [h1, (K.ab n).add_comm, (K.ab n).zero_add]
+      rw [(K.dIn n).map_add, hneg_map, hd, abNSmul_map, hdu, (K.ab n).add_neg]
+  · rintro ⟨u, w', hw, hdw'⟩
+    have hdiff : (K.dIn n).toFun u = z.val := by
+      have h1 : abNSmul (K.ab n) p ((K.dIn n).toFun u) = abNSmul (K.ab n) p z.val := by
+        rw [← hd, hw, (K.dIn n).map_add, hdw', (K.ab n).add_comm, (K.ab n).zero_add, abNSmul_map]
+      have hadd0 : ∀ x : K.C n, (K.ab n).add x (K.ab n).zero = x := fun x => by
+        rw [(K.ab n).add_comm]; exact (K.ab n).zero_add x
+      have hneg_add : ∀ x y : K.C n,
+          (K.ab n).neg ((K.ab n).add x y) = (K.ab n).add ((K.ab n).neg x) ((K.ab n).neg y) := fun x y => by
+        have hinv : (K.ab n).add ((K.ab n).add x y) ((K.ab n).add ((K.ab n).neg x) ((K.ab n).neg y)) = (K.ab n).zero := by
+          rw [(K.ab n).add_assoc, ← (K.ab n).add_assoc y, (K.ab n).add_comm y ((K.ab n).neg x),
+              (K.ab n).add_assoc ((K.ab n).neg x), (K.ab n).add_neg, hadd0, (K.ab n).add_neg]
+        calc (K.ab n).neg ((K.ab n).add x y)
+            = (K.ab n).add ((K.ab n).neg ((K.ab n).add x y)) (K.ab n).zero := (hadd0 _).symm
+          _ = (K.ab n).add ((K.ab n).neg ((K.ab n).add x y))
+                ((K.ab n).add ((K.ab n).add x y) ((K.ab n).add ((K.ab n).neg x) ((K.ab n).neg y))) := by rw [hinv]
+          _ = (K.ab n).add ((K.ab n).add ((K.ab n).neg ((K.ab n).add x y)) ((K.ab n).add x y))
+                ((K.ab n).add ((K.ab n).neg x) ((K.ab n).neg y)) := ((K.ab n).add_assoc _ _ _).symm
+          _ = (K.ab n).add ((K.ab n).neg x) ((K.ab n).neg y) := by
+                rw [(K.ab n).add_comm ((K.ab n).neg _), (K.ab n).add_neg, (K.ab n).zero_add]
+      have hneg_smul : ∀ (m : Nat) (a : K.C n),
+          abNSmul (K.ab n) m ((K.ab n).neg a) = (K.ab n).neg (abNSmul (K.ab n) m a) := fun m a => by
+        induction m with
+        | zero =>
+          have h := (K.ab n).add_neg (K.ab n).zero
+          rw [(K.ab n).zero_add] at h
+          exact h.symm
+        | succ k ih =>
+          change (K.ab n).add ((K.ab n).neg a) (abNSmul (K.ab n) k ((K.ab n).neg a)) =
+                 (K.ab n).neg ((K.ab n).add a (abNSmul (K.ab n) k a))
+          rw [ih, hneg_add]
+      have hadd_smul : ∀ (m : Nat) (a b : K.C n),
+          abNSmul (K.ab n) m ((K.ab n).add a b) =
+          (K.ab n).add (abNSmul (K.ab n) m a) (abNSmul (K.ab n) m b) := fun m a b => by
+        induction m with
+        | zero => exact ((K.ab n).zero_add _).symm
+        | succ k ih =>
+          change (K.ab n).add ((K.ab n).add a b) (abNSmul (K.ab n) k ((K.ab n).add a b)) =
+                 (K.ab n).add ((K.ab n).add a (abNSmul (K.ab n) k a)) ((K.ab n).add b (abNSmul (K.ab n) k b))
+          rw [ih, (K.ab n).add_assoc, ← (K.ab n).add_assoc b, (K.ab n).add_comm b (abNSmul (K.ab n) k a),
+              (K.ab n).add_assoc (abNSmul (K.ab n) k a), ← (K.ab n).add_assoc]
+      have h0 : abNSmul (K.ab n) p ((K.ab n).add ((K.dIn n).toFun u) ((K.ab n).neg z.val)) = (K.ab n).zero := by
+        rw [hadd_smul, hneg_smul, h1, (K.ab n).add_neg]
+      have hsub0 := htf _ h0
+      calc (K.dIn n).toFun u
+          = (K.ab n).add ((K.dIn n).toFun u) (K.ab n).zero := by rw [(K.ab n).add_comm]; exact ((K.ab n).zero_add _).symm
+        _ = (K.ab n).add ((K.dIn n).toFun u) ((K.ab n).add ((K.ab n).neg z.val) z.val) := by
+              rw [(K.ab n).add_comm ((K.ab n).neg z.val), (K.ab n).add_neg]
+        _ = (K.ab n).add ((K.ab n).add ((K.dIn n).toFun u) ((K.ab n).neg z.val)) z.val :=
+              ((K.ab n).add_assoc _ _ _).symm
+        _ = z.val := by rw [hsub0, (K.ab n).zero_add]
+    apply Quotient.sound
+    refine ⟨u, ?_⟩
+    have hneg0 : (K.ab n).neg (K.ab n).zero = (K.ab n).zero := by
+      have h := (K.ab n).add_neg (K.ab n).zero
+      rwa [(K.ab n).zero_add] at h
+    change (K.dIn n).toFun u = (K.ab n).add z.val ((K.ab n).neg (K.ab n).zero)
+    rw [hneg0, (K.ab n).add_comm, (K.ab n).zero_add, hdiff]
+
+/-- **Live Bockstein Non-Lifting Theorem for `K3` (`p = 3`)**:
+    The mod-`3` cocycle `w mod 3` (`w = V * e_{27}`) does NOT lift to any integral cocycle
+    `w' ∈ ker(d_2)` modulo `3` — the exact Bockstein obstruction behind `K3`'s mod-`3` nullity jump! -/
+theorem k3_char3_bockstein_no_lift :
+    let K := twoTermComplex (toDense (m := 30) (n := 36) K3Char3Cert.d2_neg2_M)
+    let w : K.C (2 - 1) := fun j => toDense (m := 36) (n := 36) K3Char3Cert.d2_neg2_V j ⟨27, by omega⟩
+    ¬ ∃ (u w' : K.C (2 - 1)),
+        w = (K.ab (2 - 1)).add (abNSmul (K.ab (2 - 1)) 3 u) w' ∧
+        (K.dIn 2).toFun w' = (K.ab 2).zero := by
+  let K := twoTermComplex (toDense (m := 30) (n := 36) K3Char3Cert.d2_neg2_M)
+  let z : CCocycle K 2 := ⟨fun i => toDense (m := 30) (n := 30) K3Char3Cert.d2_neg2_Uinv i ⟨27, by omega⟩, rfl⟩
+  let w : K.C (2 - 1) := fun j => toDense (m := 36) (n := 36) K3Char3Cert.d2_neg2_V j ⟨27, by omega⟩
+  have htf : ∀ x : K.C 2, abNSmul (K.ab 2) 3 x = (K.ab 2).zero → x = (K.ab 2).zero := by
+    intro x hx; funext i
+    let xVec : Fin 30 → Int := x
+    have hi : abNSmul (abIntVec 30) 3 xVec i = 0 := congrFun hx i
+    rw [abNSmul_intVec_apply] at hi
+    change xVec i = 0
+    omega
+  have hd : (K.dIn 2).toFun w = abNSmul (K.ab 2) 3 z.val := by
+    rcases K3Char3Cert.d2_neg2_extended_snf.dense_sound with ⟨_, hUinvU, _, _, hUMV⟩
+    let Md := toDense (m := 30) (n := 36) K3Char3Cert.d2_neg2_M
+    let Ud := toDense (m := 30) (n := 30) K3Char3Cert.d2_neg2_U
+    let Uinvd := toDense (m := 30) (n := 30) K3Char3Cert.d2_neg2_Uinv
+    let Vd := toDense (m := 36) (n := 36) K3Char3Cert.d2_neg2_V
+    let wVec : Fin 36 → Int := w
+    have hUMw : ∀ i : Fin 30, matVec Ud (matVec Md wVec) i = if i.val = 27 then (3 : Int) else 0 := by
+      intro i
+      rw [congrFun (matVec_mul Ud Md wVec) i]
+      have h2 := hUMV i ⟨27, by omega⟩
+      have h2' : matVec (denseMul Ud Md) wVec i =
+          if i.val = 27 then K3Char3Cert.d2_neg2_diag.lookup 0 i.val else 0 := h2
+      rw [h2']
+      by_cases hik : i.val = 27
+      · simp only [hik, ↓reduceIte]; decide
+      · simp [hik]
+    funext i
+    have hL : matVec Uinvd (matVec Ud (matVec Md wVec)) i = matVec Md wVec i := by
+      rw [congrFun (matVec_mul Uinvd Ud (matVec Md wVec)) i]
+      have hId : denseMul Uinvd Ud = fun a b : Fin 30 => if a = b then (1 : Int) else 0 :=
+        funext fun a => funext fun b => hUinvU a b
+      rw [hId]; exact congrFun (matVec_id (matVec Md wVec)) i
+    have hR : matVec Uinvd (matVec Ud (matVec Md wVec)) i = (3 : Int) * z.val i := by
+      change finSumInt (fun t => Uinvd i t * matVec Ud (matVec Md wVec) t) = (3 : Int) * Uinvd i ⟨27, by omega⟩
+      have hsub : (fun t => Uinvd i t * matVec Ud (matVec Md wVec) t) =
+          fun t => (if t = ⟨27, by omega⟩ then (1 : Int) else 0) * ((3 : Int) * Uinvd i t) := by
+        funext t; rw [hUMw t]
+        by_cases htk : t = ⟨27, by omega⟩
+        · subst htk; simp [Int.mul_comm]
+        · have hne : t.val ≠ 27 := fun h => htk (Fin.ext h)
+          rw [ite_eq_right hne, ite_eq_right htk, Int.mul_zero, Int.zero_mul]
+      rw [hsub, finSumInt_ite_eq ⟨27, by omega⟩ (fun t => (3 : Int) * Uinvd i t)]
+    change matVec Md wVec i = abNSmul (abIntVec 30) 3 z.val i
+    rw [← hL, hR, abNSmul_intVec_apply]
+    rfl
+  dsimp only
+  intro hex
+  exact k3_char3_live_torsion.2.2 ((bockstein_exact_at_modP K 2 3 htf w z hd).mpr hex)
+
+-- ============================================================================
+-- Section 8: Lie-Algebra Hochschild–Serre (`filteredSS`) & Live Transgression
+--            on the 3D Heisenberg Lie Algebra `h_3 = n_{K_2}` (`[x, y] = z`)!
+-- ============================================================================
+
+private def heisCNat : Nat → Type
+  | 0 => Int
+  | 1 => Int × Int × Int   -- (x*, y*, z*)
+  | 2 => Int × Int × Int   -- (x*∧y*, x*∧z*, y*∧z*)
+  | 3 => Int               -- (x*∧y*∧z*)
+  | _ => PUnit
+
+private def heisC : Int → Type
+  | Int.ofNat k => heisCNat k
+  | Int.negSucc _ => PUnit
+
+private def abInt3 : AbGrp (Int × Int × Int) where
+  zero := (0, 0, 0)
+  add a b := (a.1 + b.1, a.2.1 + b.2.1, a.2.2 + b.2.2)
+  neg a := (-a.1, -a.2.1, -a.2.2)
+  add_comm a b := by
+    cases a; cases b; dsimp; exact Prod.ext (Int.add_comm _ _) (Prod.ext (Int.add_comm _ _) (Int.add_comm _ _))
+  add_assoc a b c := by
+    cases a; cases b; cases c; dsimp; exact Prod.ext (Int.add_assoc _ _ _) (Prod.ext (Int.add_assoc _ _ _) (Int.add_assoc _ _ _))
+  zero_add a := by
+    cases a; dsimp; exact Prod.ext (Int.zero_add _) (Prod.ext (Int.zero_add _) (Int.zero_add _))
+  add_neg a := by
+    cases a; dsimp; exact Prod.ext (Int.add_right_neg _) (Prod.ext (Int.add_right_neg _) (Int.add_right_neg _))
+
+private def heisAbNat : (k : Nat) → AbGrp (heisCNat k)
+  | 0 => abInt
+  | 1 => abInt3
+  | 2 => abInt3
+  | 3 => abInt
+  | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => abUnit
+
+private def heisAb : (d : Int) → AbGrp (heisC d)
+  | Int.ofNat k => heisAbNat k
+  | Int.negSucc _ => abUnit
+
+/-- Exact Chevalley–Eilenberg differential for `h_3`:
+    `d_CE(x*) = 0`, `d_CE(y*) = 0`, `d_CE(z*) = x* ∧ y*` (`(a, b, c) ↦ (c, 0, 0)`). -/
+private def heisDNat : (k : Nat) → AbHom (heisAbNat k) (heisAbNat (k + 1))
+  | 0 => { toFun := fun _ => (0, 0, 0), map_add := fun _ _ => rfl }
+  | 1 => { toFun := fun v => (v.2.2, 0, 0), map_add := fun _ _ => rfl }
+  | 2 => { toFun := fun _ => (0 : Int), map_add := fun _ _ => rfl }
+  | 3 => { toFun := fun _ => PUnit.unit, map_add := fun _ _ => rfl }
+  | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => { toFun := fun _ => PUnit.unit, map_add := fun _ _ => rfl }
+
+private def heisD : (d : Int) → AbHom (heisAb d) (heisAb (d + 1))
+  | Int.ofNat k => heisDNat k
+  | Int.negSucc 0 => { toFun := fun _ => (0 : Int), map_add := fun _ _ => rfl }
+  | Int.negSucc (Nat.succ _) => { toFun := fun _ => PUnit.unit, map_add := fun _ _ => rfl }
+
+/-- The exact Chevalley–Eilenberg cochain complex `C^*_CE(h_3, ℤ)` of the
+    3D Heisenberg Lie algebra `h_3 = n_{K_2}` (`0 → Z → h_3 → V → 0`). -/
+def heisenbergCE : CochainComplex where
+  C := heisC
+  ab := heisAb
+  d := heisD
+  zero_neg d x h := by
+    cases d with
+    | ofNat k => exact absurd h (by change ¬((k : Int) < 0); omega)
+    | negSucc _ => cases x; rfl
+  d_comp_d_zero d x := by
+    cases d with
+    | ofNat k =>
+      cases k with
+      | zero => rfl
+      | succ k => cases k with
+        | zero => rfl
+        | succ k => cases k with
+          | zero => rfl
+          | succ k => cases k with
+            | zero => rfl
+            | succ _ => rfl
+    | negSucc k =>
+      cases k with
+      | zero => rfl
+      | succ j => cases j with
+        | zero => rfl
+        | succ _ => rfl
+
+/-- Koszul filtration `F^p C^n_CE(h_3, ℤ)` by number of base (`V* = ⟨x*, y*⟩`) factors. -/
+private def heisInFNat (p : Int) : (k : Nat) → heisCNat k → Prop
+  | 0, x => if p ≤ 0 then True else x = (0 : Int)
+  | 1, x => if p ≤ 0 then True else if p ≤ 1 then x.2.2 = (0 : Int) else x = ((0 : Int), (0 : Int), (0 : Int))
+  | 2, x => if p ≤ 1 then True else if p ≤ 2 then x.2.1 = (0 : Int) ∧ x.2.2 = (0 : Int) else x = ((0 : Int), (0 : Int), (0 : Int))
+  | 3, x => if p ≤ 3 then True else x = (0 : Int)
+  | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))), _ => True
+
+private def heisInF (p : Int) : (n : Int) → heisC n → Prop
+  | Int.ofNat k, x => heisInFNat p k x
+  | Int.negSucc _, _ => True
+
+/-- **Lie-Algebra Hochschild–Serre Filtered Complex** for `0 → Z → h_3 → V → 0`. -/
+def heisenbergFilteredCE : BoundedFilteredComplex where
+  cc := heisenbergCE
+  inF p n x := heisInF p n x
+  inF_zero p n := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 => change (if p ≤ 0 then True else (0 : Int) = 0); by_cases h : p ≤ 0 <;> simp [h]
+      | 1 => change (if p ≤ 0 then True else if p ≤ 1 then (0 : Int) = 0 else ((0 : Int), (0 : Int), (0 : Int)) = (0, 0, 0))
+             by_cases h0 : p ≤ 0 <;> by_cases h1 : p ≤ 1 <;> simp [h0, h1]
+      | 2 => change (if p ≤ 1 then True else if p ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else ((0 : Int), (0 : Int), (0 : Int)) = (0, 0, 0))
+             by_cases h1 : p ≤ 1 <;> by_cases h2 : p ≤ 2 <;> simp [h1, h2]
+      | 3 => change (if p ≤ 3 then True else (0 : Int) = 0); by_cases h3 : p ≤ 3 <;> simp [h3]
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => trivial
+    | negSucc _ => trivial
+  inF_add p n x y hx hy := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 =>
+        let x' : Int := x; let y' : Int := y
+        change (if p ≤ 0 then True else x' = 0) at hx
+        change (if p ≤ 0 then True else y' = 0) at hy
+        change (if p ≤ 0 then True else x' + y' = 0)
+        by_cases h : p ≤ 0 <;> simp [h] at hx hy ⊢; omega
+      | 1 =>
+        let x' : Int × Int × Int := x; let y' : Int × Int × Int := y
+        change (if p ≤ 0 then True else if p ≤ 1 then x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 0 then True else if p ≤ 1 then y'.2.2 = 0 else y' = (0, 0, 0)) at hy
+        change (if p ≤ 0 then True else if p ≤ 1 then x'.2.2 + y'.2.2 = 0 else (x'.1 + y'.1, x'.2.1 + y'.2.1, x'.2.2 + y'.2.2) = (0, 0, 0))
+        by_cases h0 : p ≤ 0
+        · simp [h0]
+        · by_cases h1 : p ≤ 1
+          · simp only [h0, h1, ↓reduceIte] at hx hy ⊢; omega
+          · simp only [h0, h1, ↓reduceIte] at hx hy ⊢; rw [hx, hy]; rfl
+      | 2 =>
+        let x' : Int × Int × Int := x; let y' : Int × Int × Int := y
+        change (if p ≤ 1 then True else if p ≤ 2 then x'.2.1 = 0 ∧ x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 1 then True else if p ≤ 2 then y'.2.1 = 0 ∧ y'.2.2 = 0 else y' = (0, 0, 0)) at hy
+        change (if p ≤ 1 then True else if p ≤ 2 then x'.2.1 + y'.2.1 = 0 ∧ x'.2.2 + y'.2.2 = 0 else (x'.1 + y'.1, x'.2.1 + y'.2.1, x'.2.2 + y'.2.2) = (0, 0, 0))
+        by_cases h1 : p ≤ 1
+        · simp [h1]
+        · by_cases h2 : p ≤ 2
+          · simp only [h1, h2, ↓reduceIte] at hx hy ⊢; exact ⟨by omega, by omega⟩
+          · simp only [h1, h2, ↓reduceIte] at hx hy ⊢; rw [hx, hy]; rfl
+      | 3 =>
+        let x' : Int := x; let y' : Int := y
+        change (if p ≤ 3 then True else x' = 0) at hx
+        change (if p ≤ 3 then True else y' = 0) at hy
+        change (if p ≤ 3 then True else x' + y' = 0)
+        by_cases h3 : p ≤ 3 <;> simp [h3] at hx hy ⊢; omega
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => trivial
+    | negSucc _ => trivial
+  inF_neg p n x hx := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 =>
+        let x' : Int := x
+        change (if p ≤ 0 then True else x' = 0) at hx
+        change (if p ≤ 0 then True else -x' = 0)
+        by_cases h : p ≤ 0 <;> simp [h] at hx ⊢; omega
+      | 1 =>
+        let x' : Int × Int × Int := x
+        change (if p ≤ 0 then True else if p ≤ 1 then x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 0 then True else if p ≤ 1 then -x'.2.2 = 0 else (-x'.1, -x'.2.1, -x'.2.2) = (0, 0, 0))
+        by_cases h0 : p ≤ 0
+        · simp [h0]
+        · by_cases h1 : p ≤ 1
+          · simp only [h0, h1, ↓reduceIte] at hx ⊢; omega
+          · simp only [h0, h1, ↓reduceIte] at hx ⊢; rw [hx]; rfl
+      | 2 =>
+        let x' : Int × Int × Int := x
+        change (if p ≤ 1 then True else if p ≤ 2 then x'.2.1 = 0 ∧ x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 1 then True else if p ≤ 2 then -x'.2.1 = 0 ∧ -x'.2.2 = 0 else (-x'.1, -x'.2.1, -x'.2.2) = (0, 0, 0))
+        by_cases h1 : p ≤ 1
+        · simp [h1]
+        · by_cases h2 : p ≤ 2
+          · simp only [h1, h2, ↓reduceIte] at hx ⊢; exact ⟨by omega, by omega⟩
+          · simp only [h1, h2, ↓reduceIte] at hx ⊢; rw [hx]; rfl
+      | 3 =>
+        let x' : Int := x
+        change (if p ≤ 3 then True else x' = 0) at hx
+        change (if p ≤ 3 then True else -x' = 0)
+        by_cases h3 : p ≤ 3 <;> simp [h3] at hx ⊢; omega
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => trivial
+    | negSucc _ => trivial
+  inF_mono p n x hx := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 =>
+        let x' : Int := x
+        change (if p + 1 ≤ 0 then True else x' = 0) at hx
+        change (if p ≤ 0 then True else x' = 0)
+        by_cases h : p ≤ 0
+        · simp [h]
+        · simp only [h, ↓reduceIte]
+          have hnp : ¬ (p + 1 ≤ 0) := by omega
+          simp only [hnp, ↓reduceIte] at hx; exact hx
+      | 1 =>
+        let x' : Int × Int × Int := x
+        change (if p + 1 ≤ 0 then True else if p + 1 ≤ 1 then x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 0 then True else if p ≤ 1 then x'.2.2 = 0 else x' = (0, 0, 0))
+        by_cases h0 : p ≤ 0
+        · simp [h0]
+        · have hnp0 : ¬ (p + 1 ≤ 0) := by omega
+          have hnp1 : ¬ (p + 1 ≤ 1) := by omega
+          simp only [hnp0, hnp1, ↓reduceIte] at hx
+          by_cases h1 : p ≤ 1
+          · simp only [h0, h1, ↓reduceIte]; rw [hx]
+          · simp only [h0, h1, ↓reduceIte]; exact hx
+      | 2 =>
+        let x' : Int × Int × Int := x
+        change (if p + 1 ≤ 1 then True else if p + 1 ≤ 2 then x'.2.1 = 0 ∧ x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 1 then True else if p ≤ 2 then x'.2.1 = 0 ∧ x'.2.2 = 0 else x' = (0, 0, 0))
+        by_cases h1 : p ≤ 1
+        · simp [h1]
+        · have hnp1 : ¬ (p + 1 ≤ 1) := by omega
+          have hnp2 : ¬ (p + 1 ≤ 2) := by omega
+          simp only [hnp1, hnp2, ↓reduceIte] at hx
+          by_cases h2 : p ≤ 2
+          · simp only [h1, h2, ↓reduceIte]; rw [hx]; exact ⟨rfl, rfl⟩
+          · simp only [h1, h2, ↓reduceIte]; exact hx
+      | 3 =>
+        let x' : Int := x
+        change (if p + 1 ≤ 3 then True else x' = 0) at hx
+        change (if p ≤ 3 then True else x' = 0)
+        by_cases h3 : p ≤ 3
+        · simp [h3]
+        · have hnp3 : ¬ (p + 1 ≤ 3) := by omega
+          simp only [hnp3, ↓reduceIte] at hx
+          simp only [h3, ↓reduceIte]; exact hx
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => trivial
+    | negSucc _ => trivial
+  inF_d p n x hx := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 =>
+        change (if p ≤ 0 then True else if p ≤ 1 then (0 : Int) = 0 else ((0 : Int), (0 : Int), (0 : Int)) = (0, 0, 0))
+        by_cases h0 : p ≤ 0 <;> by_cases h1 : p ≤ 1 <;> simp [h0, h1]
+      | 1 =>
+        let x' : Int × Int × Int := x
+        change (if p ≤ 0 then True else if p ≤ 1 then x'.2.2 = 0 else x' = (0, 0, 0)) at hx
+        change (if p ≤ 1 then True else if p ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else (x'.2.2, (0 : Int), (0 : Int)) = (0, 0, 0))
+        by_cases h1 : p ≤ 1
+        · simp [h1]
+        · by_cases h2 : p ≤ 2
+          · simp [h1, h2]
+          · have h0 : ¬ (p ≤ 0) := by omega
+            simp only [h0, h1, ↓reduceIte] at hx
+            simp only [h1, h2, ↓reduceIte]; rw [hx]
+      | 2 =>
+        change (if p ≤ 3 then True else (0 : Int) = 0)
+        by_cases h3 : p ≤ 3 <;> simp [h3]
+      | 3 => trivial
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => trivial
+    | negSucc j =>
+      match j with
+      | 0 => change (if p ≤ 0 then True else (0 : Int) = 0); by_cases h : p ≤ 0 <;> simp [h]
+      | Nat.succ _ => trivial
+  inF_bot p n x hp := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 => change (if p ≤ 0 then True else _); simp [hp]
+      | 1 => change (if p ≤ 0 then True else _); simp [hp]
+      | 2 => change (if p ≤ 1 then True else _); simp [show p ≤ 1 by omega]
+      | 3 => change (if p ≤ 3 then True else _); simp [show p ≤ 3 by omega]
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) => trivial
+    | negSucc _ => trivial
+  inF_top p n x hlt := by
+    cases n with
+    | ofNat k =>
+      match k with
+      | 0 =>
+        let x' : Int := x
+        have h0 : ¬ (p ≤ 0) := by change (0 : Int) < p at hlt; omega
+        change (if p ≤ 0 then True else x' = 0) ↔ x' = 0
+        simp [h0]
+      | 1 =>
+        let x' : Int × Int × Int := x
+        have h0 : ¬ (p ≤ 0) := by change (1 : Int) < p at hlt; omega
+        have h1 : ¬ (p ≤ 1) := by change (1 : Int) < p at hlt; omega
+        change (if p ≤ 0 then True else if p ≤ 1 then x'.2.2 = 0 else x' = (0, 0, 0)) ↔ x' = (0, 0, 0)
+        simp [h0, h1]
+      | 2 =>
+        let x' : Int × Int × Int := x
+        have h1 : ¬ (p ≤ 1) := by change (2 : Int) < p at hlt; omega
+        have h2 : ¬ (p ≤ 2) := by change (2 : Int) < p at hlt; omega
+        change (if p ≤ 1 then True else if p ≤ 2 then x'.2.1 = 0 ∧ x'.2.2 = 0 else x' = (0, 0, 0)) ↔ x' = (0, 0, 0)
+        simp [h1, h2]
+      | 3 =>
+        let x' : Int := x
+        have h3 : ¬ (p ≤ 3) := by change (3 : Int) < p at hlt; omega
+        change (if p ≤ 3 then True else x' = 0) ↔ x' = 0
+        simp [h3]
+      | Nat.succ (Nat.succ (Nat.succ (Nat.succ _))) =>
+        exact ⟨fun _ => rfl, fun _ => trivial⟩
+    | negSucc _ =>
+      exact ⟨fun _ => rfl, fun _ => trivial⟩
+
+/-- **Constructed Lie-Algebra Hochschild–Serre Spectral Sequence** for `h_3`
+    obtained by plugging `heisenbergFilteredCE` straight into `NilplieCert.Homology.filteredSS`! -/
+noncomputable def heisenbergSS : FirstQuadSS := filteredSS heisenbergFilteredCE
+
+/-- **Abutment of `heisenbergSS`** to `H^*_CE(h_3, ℤ)` via `NilplieCert.Homology.filteredAbutment`! -/
+noncomputable def heisenbergAbutment : FilteredAbutment heisenbergSS :=
+  filteredAbutment heisenbergFilteredCE
+
+private def heisZStar : heisenbergFilteredCE.cc.C (0 + 1) := ((0 : Int), (0 : Int), (1 : Int))
+private def heisXY : heisenbergFilteredCE.cc.C (2 + 0) := ((1 : Int), (0 : Int), (0 : Int))
+
+/-- The fiber generator `z* = (0, 0, 1) ∈ C^1_CE(h_3, ℤ)` lies in `Z_2^{0,1}`. -/
+theorem heis_zStar_isZ2 : isZr heisenbergFilteredCE 2 0 1 heisZStar :=
+  ⟨by change (if (0 : Int) ≤ 0 then True else if (0 : Int) ≤ 1 then (1 : Int) = 0 else ((0 : Int), (0 : Int), (1 : Int)) = (0, 0, 0)); simp,
+   by change (if (2 : Int) ≤ 1 then True else if (2 : Int) ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else ((1 : Int), (0 : Int), (0 : Int)) = (0, 0, 0)); simp⟩
+
+/-- The base 2-form `x* ∧ y* = (1, 0, 0) ∈ C^2_CE(h_3, ℤ)` lies in `Z_2^{2,0}`. -/
+theorem heis_xy_isZ2 : isZr heisenbergFilteredCE 2 2 0 heisXY :=
+  ⟨by change (if (2 : Int) ≤ 1 then True else if (2 : Int) ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else ((1 : Int), (0 : Int), (0 : Int)) = (0, 0, 0)); simp,
+   by change (if (4 : Int) ≤ 3 then True else (0 : Int) = 0); simp⟩
+
+/-- `x* ∧ y* ∈ Z_3^{2,0}` as well. -/
+theorem heis_xy_isZ3 : isZr heisenbergFilteredCE 3 2 0 heisXY :=
+  ⟨by change (if (2 : Int) ≤ 1 then True else if (2 : Int) ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else ((1 : Int), (0 : Int), (0 : Int)) = (0, 0, 0)); simp,
+   by change (if (5 : Int) ≤ 3 then True else (0 : Int) = 0); simp⟩
+
+/-- **`[x* ∧ y*] ≠ 0 ∈ E_2^{2,0}`** on the constructed Lie-algebra HS spectral sequence `heisenbergSS`! -/
+theorem heisenberg_E2_20_nonzero :
+    eClass heisenbergFilteredCE 2 2 0 ⟨heisXY, heis_xy_isZ2⟩ ≠
+      ((heisenbergSS.page 0).ab 2 0).zero := by
+  intro hzero
+  rcases Quotient.exact hzero with ⟨z, b, hz, _, ⟨_, y, hy, hdy⟩, heq⟩
+  let z' : Int × Int × Int := z
+  let b' : Int × Int × Int := b
+  let y' : Int × Int × Int := y
+  have hz0 : z' = (0, 0, 0) := by
+    change (if (3 : Int) ≤ 1 then True else if (3 : Int) ≤ 2 then z'.2.1 = 0 ∧ z'.2.2 = 0 else z' = (0, 0, 0)) at hz
+    simp at hz; exact hz
+  have hy_c : y'.2.2 = 0 := by
+    change (if (1 : Int) ≤ 0 then True else if (1 : Int) ≤ 1 then y'.2.2 = 0 else y' = (0, 0, 0)) at hy
+    simp at hy; exact hy
+  have hdy0 : b' = (0, 0, 0) := by
+    have : (y'.2.2, (0 : Int), (0 : Int)) = b' := hdy
+    rw [← this, hy_c]
+  have h1 : ((1 : Int), (0 : Int), (0 : Int)) = (0, 0, 0) := by
+    have h2 : ((1 : Int) + -(0 : Int), (0 : Int) + -(0 : Int), (0 : Int) + -(0 : Int)) =
+        (z'.1 + b'.1, z'.2.1 + b'.2.1, z'.2.2 + b'.2.2) := heq
+    rw [hz0, hdy0] at h2
+    exact h2
+  have := congrArg Prod.fst h1
+  omega
+
+/-- **Live Lie-Algebra Transgression Identity**: `d_2([z*]) = [x* ∧ y*]` in `E_2^{2,0}(heisenbergSS)`! -/
+theorem heisenberg_d2_eq_xy :
+    ((heisenbergSS.page 0).d 0 1).toFun
+      (eClass heisenbergFilteredCE 2 0 1 ⟨heisZStar, heis_zStar_isZ2⟩) =
+    eClass heisenbergFilteredCE 2 2 0 ⟨heisXY, heis_xy_isZ2⟩ := by
+  change eClass heisenbergFilteredCE 2 2 0 ⟨heisXY, _⟩ =
+         eClass heisenbergFilteredCE 2 2 0 ⟨heisXY, heis_xy_isZ2⟩
+  rfl
+
+/-- **LIVE NONZERO LIE-ALGEBRA TRANSGRESSION `d_2([z*]) ≠ 0`** on `heisenbergSS`!
+    Mirrors `FriedlanderMilnorRound33.hs_Z4_d2_nonzero` for `0 → Z → h_3 → V → 0`! -/
+theorem heisenberg_d2_nonzero :
+    ((heisenbergSS.page 0).d 0 1).toFun
+      (eClass heisenbergFilteredCE 2 0 1 ⟨heisZStar, heis_zStar_isZ2⟩) ≠
+    ((heisenbergSS.page 0).ab 2 0).zero := by
+  rw [heisenberg_d2_eq_xy]
+  exact heisenberg_E2_20_nonzero
+
+/-- **Page-to-Page Death on `E_3^{2,0}(heisenbergSS)`**: `[x* ∧ y*] = 0 ∈ E_3^{2,0}`! -/
+theorem heisenberg_e3_xy_eq_zero :
+    eClass heisenbergFilteredCE 3 2 0 ⟨heisXY, heis_xy_isZ3⟩ =
+      ((heisenbergSS.page 1).ab 2 0).zero := by
+  apply Quotient.sound
+  refine ⟨((0 : Int), (0 : Int), (0 : Int)), heisXY, ?_, ?_, ?_, ?_⟩
+  · change (if (3 : Int) ≤ 1 then True else if (3 : Int) ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else ((0 : Int), (0 : Int), (0 : Int)) = (0, 0, 0))
+    simp
+  · change (if (5 : Int) ≤ 3 then True else (0 : Int) = 0); simp
+  · refine ⟨by change (if (2 : Int) ≤ 1 then True else if (2 : Int) ≤ 2 then (0 : Int) = 0 ∧ (0 : Int) = 0 else ((1 : Int), (0 : Int), (0 : Int)) = (0, 0, 0)); simp,
+            heisZStar,
+            by change (if (0 : Int) ≤ 0 then True else if (0 : Int) ≤ 1 then (1 : Int) = 0 else ((0 : Int), (0 : Int), (1 : Int)) = (0, 0, 0)); simp,
+            rfl⟩
+  · rfl
+
+/-- **Live Bockstein Non-Lifting Theorem for `K4` (`p = 3`, `226 × 186`)**:
+    The mod-`3` cocycle `w mod 3` (`w = V * e_{175}`) does NOT lift to any integral cocycle
+    `w' ∈ ker(d_2)` modulo `3` — the exact Bockstein obstruction behind `K4`'s mod-`3` nullity jump! -/
+theorem k4_char3_bockstein_no_lift :
+    let K := twoTermComplex (toDense (m := 226) (n := 186) K4Char3Cert.d2_neg2_M)
+    let w : K.C (2 - 1) := fun j => toDense (m := 186) (n := 186) K4Char3Cert.d2_neg2_V j ⟨175, by omega⟩
+    ¬ ∃ (u w' : K.C (2 - 1)),
+        w = (K.ab (2 - 1)).add (abNSmul (K.ab (2 - 1)) 3 u) w' ∧
+        (K.dIn 2).toFun w' = (K.ab 2).zero := by
+  let K := twoTermComplex (toDense (m := 226) (n := 186) K4Char3Cert.d2_neg2_M)
+  let z : CCocycle K 2 := ⟨fun i => toDense (m := 226) (n := 226) K4Char3Cert.d2_neg2_Uinv i ⟨175, by omega⟩, rfl⟩
+  let w : K.C (2 - 1) := fun j => toDense (m := 186) (n := 186) K4Char3Cert.d2_neg2_V j ⟨175, by omega⟩
+  have htf : ∀ x : K.C 2, abNSmul (K.ab 2) 3 x = (K.ab 2).zero → x = (K.ab 2).zero := by
+    intro x hx; funext i
+    let xVec : Fin 226 → Int := x
+    have hi : abNSmul (abIntVec 226) 3 xVec i = 0 := congrFun hx i
+    rw [abNSmul_intVec_apply] at hi
+    change xVec i = 0
+    omega
+  have hd : (K.dIn 2).toFun w = abNSmul (K.ab 2) 3 z.val := by
+    rcases K4Char3Cert.d2_neg2_extended_snf.dense_sound with ⟨_, hUinvU, _, _, hUMV⟩
+    let Md := toDense (m := 226) (n := 186) K4Char3Cert.d2_neg2_M
+    let Ud := toDense (m := 226) (n := 226) K4Char3Cert.d2_neg2_U
+    let Uinvd := toDense (m := 226) (n := 226) K4Char3Cert.d2_neg2_Uinv
+    let Vd := toDense (m := 186) (n := 186) K4Char3Cert.d2_neg2_V
+    let wVec : Fin 186 → Int := w
+    have hUMw : ∀ i : Fin 226, matVec Ud (matVec Md wVec) i = if i.val = 175 then (3 : Int) else 0 := by
+      intro i
+      rw [congrFun (matVec_mul Ud Md wVec) i]
+      have h2 := hUMV i ⟨175, by omega⟩
+      have h2' : matVec (denseMul Ud Md) wVec i =
+          if i.val = 175 then K4Char3Cert.d2_neg2_diag.lookup 0 i.val else 0 := h2
+      rw [h2']
+      by_cases hik : i.val = 175
+      · simp only [hik, ↓reduceIte]; decide
+      · simp [hik]
+    funext i
+    have hL : matVec Uinvd (matVec Ud (matVec Md wVec)) i = matVec Md wVec i := by
+      rw [congrFun (matVec_mul Uinvd Ud (matVec Md wVec)) i]
+      have hId : denseMul Uinvd Ud = fun a b : Fin 226 => if a = b then (1 : Int) else 0 :=
+        funext fun a => funext fun b => hUinvU a b
+      rw [hId]; exact congrFun (matVec_id (matVec Md wVec)) i
+    have hR : matVec Uinvd (matVec Ud (matVec Md wVec)) i = (3 : Int) * z.val i := by
+      change finSumInt (fun t => Uinvd i t * matVec Ud (matVec Md wVec) t) = (3 : Int) * Uinvd i ⟨175, by omega⟩
+      have hsub : (fun t => Uinvd i t * matVec Ud (matVec Md wVec) t) =
+          fun t => (if t = ⟨175, by omega⟩ then (1 : Int) else 0) * ((3 : Int) * Uinvd i t) := by
+        funext t; rw [hUMw t]
+        by_cases htk : t = ⟨175, by omega⟩
+        · subst htk; simp [Int.mul_comm]
+        · have hne : t.val ≠ 175 := fun h => htk (Fin.ext h)
+          rw [ite_eq_right hne, ite_eq_right htk, Int.mul_zero, Int.zero_mul]
+      rw [hsub, finSumInt_ite_eq ⟨175, by omega⟩ (fun t => (3 : Int) * Uinvd i t)]
+    change matVec Md wVec i = abNSmul (abIntVec 226) 3 z.val i
+    rw [← hL, hR, abNSmul_intVec_apply]
+    rfl
+  dsimp only
+  intro hex
+  exact k4_char3_live_torsion.2.2 ((bockstein_exact_at_modP K 2 3 htf w z hd).mpr hex)
+
+/-- **Heisenberg Lie-Algebra `NilPlie` Master Summary Theorem** for `0 → Z → h_3 → V → 0`:
+    1. `[x* ∧ y*] ≠ 0` on `E_2^{2,0}(heisenbergSS)`,
+    2. `d_2([z*]) = [x* ∧ y*] ≠ 0` (live transgression), and
+    3. `[x* ∧ y*] = 0` on `E_3^{2,0}(heisenbergSS)` (killed by `d_2`!). -/
+theorem heisenberg_nilplie_summary :
+    let e2 := eClass heisenbergFilteredCE 2 2 0 ⟨heisXY, heis_xy_isZ2⟩
+    let e3 := eClass heisenbergFilteredCE 3 2 0 ⟨heisXY, heis_xy_isZ3⟩
+    let zStar := eClass heisenbergFilteredCE 2 0 1 ⟨heisZStar, heis_zStar_isZ2⟩
+    e2 ≠ ((heisenbergSS.page 0).ab 2 0).zero ∧
+    ((heisenbergSS.page 0).d 0 1).toFun zStar = e2 ∧
+    e3 = ((heisenbergSS.page 1).ab 2 0).zero :=
+  ⟨heisenberg_E2_20_nonzero, heisenberg_d2_eq_xy, heisenberg_e3_xy_eq_zero⟩
 
 end NilplieCert.HomologyBridge
