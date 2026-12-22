@@ -164,3 +164,71 @@ example :
 example :
     NilplieCert.matGet (NilplieCert.sparseMulMod 2 NilplieCert.RefuteQ6ObsF2.obs_lam NilplieCert.RefuteQ6ObsF2.obs_sq) 0 0 % (2 : Int) ≠ (0 : Int) :=
   NilplieCert.RefuteQ6ObsF2.refutation_obstructed_deformation.pairing_nonzero
+
+-- 10. Zero-dep Homology & spectral-sequence contracts (NilplieCert.Homology).
+example {S1 S2 : NilplieCert.Homology.FirstQuadSS} (f : NilplieCert.Homology.SSMorphism S1 S2)
+    {A1 : NilplieCert.Homology.FilteredAbutment S1} {A2 : NilplieCert.Homology.FilteredAbutment S2}
+    (φ : NilplieCert.Homology.AbutmentMor f A1 A2)
+    (hE2 : ∀ p q, NilplieCert.Homology.IsBijective ((f.mor 0).map p q).toFun) (n : Nat) :
+    NilplieCert.Homology.IsBijective (φ.mapH n).toFun :=
+  NilplieCert.Homology.ss_comparison_forward f φ hE2 n
+
+example {S1 S2 : NilplieCert.Homology.FirstQuadSS} (f : NilplieCert.Homology.SSMorphism S1 S2)
+    {A1 : NilplieCert.Homology.FilteredAbutment S1} {A2 : NilplieCert.Homology.FilteredAbutment S2}
+    (φ : NilplieCert.Homology.AbutmentMor f A1 A2)
+    (hH : ∀ n : Nat, NilplieCert.Homology.IsBijective (φ.mapH n).toFun)
+    (hBase : ∀ p : Int, NilplieCert.Homology.IsBijective ((f.mor 0).map p 0).toFun)
+    (hRow : ∀ q : Nat, NilplieCert.Homology.IsBijective ((f.mor 0).map 0 (q : Int)).toFun →
+      ∀ p : Nat, NilplieCert.Homology.IsBijective ((f.mor 0).map (p : Int) (q : Int)).toFun)
+    (hEdge : ∀ q : Nat,
+      (∀ q' < q, ∀ p : Nat, NilplieCert.Homology.IsBijective ((f.mor 0).map (p : Int) (q' : Int)).toFun) →
+      (∀ r, r < NilplieCert.Homology.stabIdx 0 q →
+        NilplieCert.Homology.IsInjective ((f.mor r).map (0 + (r + 2 : Nat)) ((q : Int) - (r + 2 : Nat) + 1)).toFun) ∧
+      (∀ r, r < NilplieCert.Homology.stabIdx 0 q → ∀ y2 : (S2.page r).E 0 (q : Int),
+        ∃ x1 : (S1.page r).E 0 (q : Int),
+          ((f.mor r).map (0 + (r + 2 : Nat)) ((q : Int) - (r + 2 : Nat) + 1)).toFun (((S1.page r).d 0 (q : Int)).toFun x1) =
+          ((S2.page r).d 0 (q : Int)).toFun y2))
+    (hLowerInf : ∀ q : Nat,
+      (∀ q' < q, ∀ p : Nat, NilplieCert.Homology.IsBijective ((f.mor 0).map (p : Int) (q' : Int)).toFun) →
+      ∀ p, 1 ≤ p → p ≤ q → NilplieCert.Homology.IsBijective (f.mapInf p (q - p)).toFun) :
+    ∀ q : Nat, NilplieCert.Homology.IsBijective ((f.mor 0).map 0 (q : Int)).toFun :=
+  NilplieCert.Homology.zeeman_comparison_converse f φ hH hBase hRow hEdge hLowerInf
+
+example (F : NilplieCert.Homology.BoundedFilteredComplex) (r : Nat) (p q : Int) :
+    NilplieCert.Homology.IsBijective (NilplieCert.Homology.stepMapHom F r p q).toFun :=
+  NilplieCert.Homology.stepMapHom_bijective F r p q
+
+noncomputable example (F : NilplieCert.Homology.BoundedFilteredComplex) :
+    NilplieCert.Homology.FirstQuadSS :=
+  NilplieCert.Homology.filteredSS F
+
+noncomputable example (F : NilplieCert.Homology.BoundedFilteredComplex) :
+    NilplieCert.Homology.FilteredAbutment (NilplieCert.Homology.filteredSS F) :=
+  NilplieCert.Homology.filteredAbutment F
+
+-- 11. Dual-annihilator obstruction & p-torsion cohomology bridges.
+example (K : NilplieCert.Homology.CochainComplex) (n : Int)
+    (z : NilplieCert.Homology.CCocycle K n) {A : Type} (abA : NilplieCert.Homology.AbGrp A)
+    (lam : NilplieCert.Homology.AbHom (K.ab n) abA)
+    (hvanish : ∀ w : K.C (n - 1), lam.toFun ((K.dIn n).toFun w) = abA.zero)
+    (hnonzero : lam.toFun z.val ≠ abA.zero) :
+    NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K n).zero :=
+  NilplieCert.Homology.cohomClass_ne_zero_of_pairing K n z abA lam hvanish hnonzero
+
+example (K : NilplieCert.Homology.CochainComplex) (n : Int)
+    (z : NilplieCert.Homology.CCocycle K n) {A : Type} (abA : NilplieCert.Homology.AbGrp A)
+    (lam : NilplieCert.Homology.AbHom (K.ab n) abA)
+    (inSub : A → Prop)
+    (hvanish : ∀ w : K.C (n - 1), inSub (lam.toFun ((K.dIn n).toFun w)))
+    (hnonzero : ¬ inSub (lam.toFun z.val)) :
+    NilplieCert.Homology.ccohomClass K z ≠ (NilplieCert.Homology.ccohomAbGrp K n).zero :=
+  NilplieCert.Homology.cohomClass_ne_zero_of_modP_pairing K n z abA lam inSub hvanish hnonzero
+
+example (K : NilplieCert.Homology.CochainComplex) (n : Int) (p : Nat)
+    (z : NilplieCert.Homology.CCocycle K n) (w : K.C (n - 1))
+    (htor : (K.dIn n).toFun w = NilplieCert.Homology.abNSmul (K.ab n) p z.val)
+    (hnondiv : ∀ u : K.C (n - 1), (K.dIn n).toFun w ≠ (K.dIn n).toFun (NilplieCert.Homology.abNSmul (K.ab (n - 1)) p u)) :
+    NilplieCert.Homology.abNSmul (NilplieCert.Homology.ccohomAbGrp K n) p (NilplieCert.Homology.ccohomClass K z) =
+      (NilplieCert.Homology.ccohomAbGrp K n).zero ∧
+    (∀ u : K.C (n - 1), w ≠ NilplieCert.Homology.abNSmul (K.ab (n - 1)) p u) :=
+  NilplieCert.Homology.bockstein_p_torsion_criterion K n p z w htor hnondiv

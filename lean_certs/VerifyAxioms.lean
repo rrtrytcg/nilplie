@@ -108,3 +108,11 @@ import NilplieCert
 #print axioms NilplieCert.RefuteQ6ObsF2.refutation_obstructed_deformation
 #print axioms NilplieCert.RefuteF23Char5H2.d2_f23_rank_cert
 #print axioms NilplieCert.RefuteF23Char5H2.refutation_nullity_ne_target
+#print axioms NilplieCert.Homology.ss_comparison_forward
+#print axioms NilplieCert.Homology.zeeman_comparison_converse
+#print axioms NilplieCert.Homology.stepMapHom_bijective
+#print axioms NilplieCert.Homology.filteredSS
+#print axioms NilplieCert.Homology.filteredAbutment
+#print axioms NilplieCert.Homology.cohomClass_ne_zero_of_pairing
+#print axioms NilplieCert.Homology.cohomClass_ne_zero_of_modP_pairing
+#print axioms NilplieCert.Homology.bockstein_p_torsion_criterion
