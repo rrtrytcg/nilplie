@@ -79,7 +79,7 @@ LEAN_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
 _STANDALONE_CORE_BTREE = r'''prelude
 import Init.Data.Int.DivMod.Basic
 import Init.Data.List.Basic
-import Init.Data.List.Range
+import Init.Data.Option.Basic
 
 namespace NilplieCert
 
@@ -2539,12 +2539,48 @@ _PARANOID_TOOLCHAIN_CHECKERS: tuple[str, ...] = (
 )
 
 
+_SLEAN_ALLOWED_TOOLS: frozenset[str] = frozenset({"lean", "leanexport"})
+
+
+def _resolve_slean_tool(name: str, slean_bin_dir: Path | str | None = None) -> str | None:
+    """Resolve an opt-in `slean` front-end binary (`lean` or `leanexport` ONLY).
+
+    Hard guardrail: never permits overriding any of the 5 stock seal kernels
+    (`leanchecker`, `leanchecker-paranoid`, `nanoda_bin`, `con-leche`, `con-ron`).
+    """
+    if name not in _SLEAN_ALLOWED_TOOLS:
+        raise ValueError(
+            f"Refusing to override non-frontend tool `{name}` with slean; "
+            f"only {sorted(_SLEAN_ALLOWED_TOOLS)} may use NILPLIE_SLEAN_BIN_DIR."
+        )
+    raw = str(slean_bin_dir).strip() if slean_bin_dir is not None else os.environ.get("NILPLIE_SLEAN_BIN_DIR", "").strip()
+    if not raw:
+        return None
+    base = Path(raw)
+    if not base.is_dir():
+        raise FileNotFoundError(f"NILPLIE_SLEAN_BIN_DIR / --slean-bin directory not found: {base}")
+    for suffix in (".exe", ""):
+        cand = base / f"{name}{suffix}"
+        if cand.is_file():
+            return str(cand)
+    return None
+
+
 def _find_lean_toolchain_bin(cwd: Path | None = None) -> Path | None:
-    res = subprocess.run(["lean", "--print-prefix"], cwd=cwd, capture_output=True, text=True, check=False)
-    if res.returncode == 0 and res.stdout.strip():
-        cand = Path(res.stdout.strip()) / "bin"
-        if cand.is_dir():
-            return cand
+    candidates: list[Path | None] = []
+    if cwd is not None and (cwd / "lean-toolchain").is_file():
+        candidates.append(cwd)
+    lean_certs_dir = Path(__file__).resolve().parents[2] / "lean_certs"
+    if lean_certs_dir.is_dir():
+        candidates.append(lean_certs_dir)
+    candidates.append(cwd)
+    candidates.append(None)
+    for probe_cwd in candidates:
+        res = subprocess.run(["lean", "--print-prefix"], cwd=probe_cwd, capture_output=True, text=True, check=False)
+        if res.returncode == 0 and res.stdout.strip():
+            cand = Path(res.stdout.strip()) / "bin"
+            if cand.is_dir():
+                return cand
     return None
 
 
@@ -2564,6 +2600,29 @@ def _lean_path_env(extra_dir: Path) -> dict[str, str]:
     return env
 
 
+def _count_export_constants(ndjson_text: str) -> int:
+    """Count top-level exported Lean declarations in a `leanexport` NDJSON stream."""
+    cnt = 0
+    for line in ndjson_text.splitlines():
+        if not line.strip():
+            continue
+        if any(
+            tok in line
+            for tok in (
+                '{"def":',
+                '{"thm":',
+                '{"axiom":',
+                '{"inductive":',
+                '{"quot":',
+                '{"opaque":',
+                '{"ctor":',
+                '{"rec":',
+            )
+        ):
+            cnt += 1
+    return cnt
+
+
 def _run_paranoid_external_kernels(
     mod: str,
     *,
@@ -2571,9 +2630,17 @@ def _run_paranoid_external_kernels(
     use_lake: bool,
     exec_env: dict[str, str] | None,
     allowlist: frozenset[str],
-) -> tuple[list[str], dict[str, int]]:
+    theorems: Sequence[str] | None = None,
+    slean_bin_dir: Path | str | None = None,
+) -> tuple[list[str], dict[str, int], dict[str, int]]:
     """Run all available independent external Lean kernels (`leanchecker-paranoid`,
     `nanoda_bin`, `con-leche`, `con-ron`) against compiled module `mod`.
+
+    When `theorems` is provided, invokes `leanexport <mod> -- <theorems...>` so only
+    the transitive closure of the target declarations is exported to `.export`-consuming
+    kernels (dramatically reducing `.export` bytes/constants without weakening checks).
+    All 4 external seal kernels are always pinned to stock `<lean --print-prefix>/bin`;
+    only `leanexport` may optionally use `slean_bin_dir` / `NILPLIE_SLEAN_BIN_DIR`.
     """
     tc_bin = _find_lean_toolchain_bin(exec_cwd)
     discovered = {
@@ -2581,11 +2648,12 @@ def _run_paranoid_external_kernels(
         for name in _PARANOID_TOOLCHAIN_CHECKERS
         if (path := _resolve_lean_tool(name, tc_bin)) is not None
     }
-    leanexport_bin = _resolve_lean_tool("leanexport", tc_bin)
+    leanexport_bin = _resolve_slean_tool("leanexport", slean_bin_dir) or _resolve_lean_tool("leanexport", tc_bin)
     accepted: list[str] = []
     timings: dict[str, int] = {}
+    export_meta: dict[str, int] = {}
     if not discovered:
-        return accepted, timings
+        return accepted, timings, export_meta
 
     needs_ndjson = any(k in discovered for k in ("nanoda_bin", "con-leche", "con-ron"))
     with tempfile.TemporaryDirectory(prefix="nilplie_paranoid_") as tmpd:
@@ -2604,23 +2672,32 @@ def _run_paranoid_external_kernels(
                 return ("leanchecker-paranoid", ms, f"rc={r.returncode}: {(r.stderr or r.stdout)[-250:]}")
             return ("leanchecker-paranoid", ms, None)
 
-        def _run_ndjson() -> tuple[list[str], dict[str, int], list[str]]:
+        def _run_ndjson() -> tuple[list[str], dict[str, int], dict[str, int], list[str]]:
             sub_acc: list[str] = []
             sub_t: dict[str, int] = {}
+            sub_meta: dict[str, int] = {}
             sub_err: list[str] = []
             if not needs_ndjson:
-                return sub_acc, sub_t, sub_err
+                return sub_acc, sub_t, sub_meta, sub_err
             if not leanexport_bin:
                 sub_err.append("`leanexport` binary missing; cannot feed NDJSON to external kernels.")
-                return sub_acc, sub_t, sub_err
+                return sub_acc, sub_t, sub_meta, sub_err
 
             t_e = time.perf_counter_ns()
-            exp_cmd = ["lake", "env", leanexport_bin, mod] if use_lake else [leanexport_bin, mod]
+            decl_args = ["--", *list(theorems)] if theorems else []
+            exp_cmd = (
+                ["lake", "env", leanexport_bin, mod, *decl_args]
+                if use_lake
+                else [leanexport_bin, mod, *decl_args]
+            )
             r_exp = subprocess.run(exp_cmd, cwd=exec_cwd, env=exec_env, capture_output=True, text=True, check=False)
             sub_t["leanexport_ms"] = int((time.perf_counter_ns() - t_e) // 1_000_000)
             if r_exp.returncode != 0 or not r_exp.stdout.strip():
                 sub_err.append(f"`leanexport {mod}` failed (rc={r_exp.returncode}): {r_exp.stderr[-250:]}")
-                return sub_acc, sub_t, sub_err
+                return sub_acc, sub_t, sub_meta, sub_err
+
+            sub_meta["export_bytes"] = len(r_exp.stdout.encode("utf-8"))
+            sub_meta["export_constants"] = _count_export_constants(r_exp.stdout)
 
             ndjson_path = tmp / "export.ndjson"
             ndjson_path.write_text(r_exp.stdout, encoding="utf-8", newline="\n")
@@ -2666,15 +2743,16 @@ def _run_paranoid_external_kernels(
                         sub_err.append(err_k)
                     else:
                         sub_acc.append(k_name)
-            return sub_acc, sub_t, sub_err
+            return sub_acc, sub_t, sub_meta, sub_err
 
         errors: list[str] = []
         with ThreadPoolExecutor(max_workers=2) as pool:
             fut_nd = pool.submit(_run_ndjson)
             fut_lp = pool.submit(_run_lp) if "leanchecker-paranoid" in discovered else None
-            sub_acc, sub_t, sub_err = fut_nd.result()
+            sub_acc, sub_t, sub_meta, sub_err = fut_nd.result()
             accepted.extend(sub_acc)
             timings.update(sub_t)
+            export_meta.update(sub_meta)
             errors.extend(sub_err)
             if fut_lp is not None:
                 lp_name, lp_ms, lp_err = fut_lp.result()
@@ -2686,7 +2764,7 @@ def _run_paranoid_external_kernels(
 
         if errors:
             raise RuntimeError("Paranoid multi-kernel replay failed:\n" + "\n".join(errors))
-    return accepted, timings
+    return accepted, timings, export_meta
 
 
 def verify_lean_cert_code(
@@ -2697,6 +2775,7 @@ def verify_lean_cert_code(
     module_name: str = "RefutationCert",
     use_lake: bool = False,
     paranoid: bool = False,
+    slean_bin_dir: Path | str | None = None,
 ) -> dict[str, object]:
     """Build and independently verify a standalone Lean 4 certificate via:
       1. Static guard: zero occurrences of `native_decide` or `sorry`.
@@ -2728,6 +2807,12 @@ def verify_lean_cert_code(
         if not use_lake and (telemetry_enabled() or os.environ.get("NILPLIE_PROFILE_LEAN_DIR")):
             prof_json_path = proj_dir / f"{mod}_profiler.json"
 
+        stock_tc_bin = _find_lean_toolchain_bin(proj_dir)
+        stock_lean = _resolve_lean_tool("lean", stock_tc_bin) or "lean"
+        stock_leanchecker = _resolve_lean_tool("leanchecker", stock_tc_bin) or "leanchecker"
+        slean_lean = _resolve_slean_tool("lean", slean_bin_dir) if not use_lake else None
+        frontend_engine = "slean" if slean_lean is not None else "stock"
+
         if use_lake:
             (proj_dir / "lean-toolchain").write_text(LEAN_TOOLCHAIN, encoding="utf-8", newline="\n")
             (proj_dir / "lakefile.toml").write_text(
@@ -2741,11 +2826,11 @@ def verify_lean_cert_code(
             )
             exec_env: dict[str, str] | None = None
             build_cmd = ["lake", "build"]
-            ax_cmd = ["lake", "env", "lean", "VerifyAxioms.lean"]
-            chk_cmd = ["lake", "env", "leanchecker", "--fresh", mod]
+            ax_cmd = ["lake", "env", stock_lean, "VerifyAxioms.lean"]
+            chk_cmd = ["lake", "env", stock_leanchecker, "--fresh", mod]
         else:
             exec_env = _lean_path_env(proj_dir)
-            build_cmd = ["lean"]
+            build_cmd = [slean_lean or stock_lean]
             if prof_json_path is not None:
                 build_cmd.extend(
                     [
@@ -2755,11 +2840,12 @@ def verify_lean_cert_code(
                     ]
                 )
             build_cmd.extend(["-o", str(proj_dir / f"{mod}.olean"), str(proj_dir / f"{mod}.lean")])
-            ax_cmd = ["lean", "VerifyAxioms.lean"]
-            chk_cmd = ["leanchecker", "--fresh", mod]
+            # Always run VerifyAxioms.lean and leanchecker --fresh on stock toolchain
+            ax_cmd = [stock_lean, "VerifyAxioms.lean"]
+            chk_cmd = [stock_leanchecker, "--fresh", mod]
 
         heartbeats = 0
-        with span("lean_elaborate", module=mod, decls=len(theorems)) as elab_sp:
+        with span("lean_elaborate", module=mod, decls=len(theorems), frontend_engine=frontend_engine) as elab_sp:
             r_build = subprocess.run(
                 build_cmd,
                 cwd=proj_dir,
@@ -2818,6 +2904,7 @@ def verify_lean_cert_code(
 
         paranoid_accepted: list[str] = []
         paranoid_timings: dict[str, int] = {}
+        export_meta: dict[str, int] = {}
         with span("vault_5kernel", module=mod, paranoid=paranoid) as vk_sp:
             def _run_primary_leanchecker() -> tuple[int, str | None]:
                 t_chk = time.perf_counter_ns()
@@ -2847,9 +2934,11 @@ def verify_lean_cert_code(
                         use_lake=use_lake,
                         exec_env=exec_env,
                         allowlist=ALLOWED_LEAN_AXIOMS,
+                        theorems=theorems,
+                        slean_bin_dir=slean_bin_dir,
                     )
                     chk_ms, chk_err = fut_chk.result()
-                    paranoid_accepted, paranoid_timings = fut_par.result()
+                    paranoid_accepted, paranoid_timings, export_meta = fut_par.result()
                 if chk_err is not None:
                     raise RuntimeError(chk_err)
             else:
@@ -2863,12 +2952,16 @@ def verify_lean_cert_code(
                 per_kernel_ms[k_clean] = int(v_ms)
             vk_sp["kernels_passed"] = 1 + len(paranoid_accepted)
             vk_sp["per_kernel_ms"] = per_kernel_ms
+            if export_meta:
+                vk_sp["export_bytes"] = export_meta.get("export_bytes", 0)
+                vk_sp["export_constants"] = export_meta.get("export_constants", 0)
 
         elapsed_ms = int((time.perf_counter_ns() - t0) // 1_000_000)
         return {
             "ok": True,
             "module_name": mod,
             "build_mode": "lake" if use_lake else "standalone_olean",
+            "frontend_engine": frontend_engine,
             "theorems_verified": list(theorems),
             "axioms_used": sorted(axioms_found),
             "heartbeats": heartbeats,
@@ -2877,6 +2970,8 @@ def verify_lean_cert_code(
             "paranoid": paranoid,
             "paranoid_kernels_accepted": paranoid_accepted,
             "paranoid_timings_ms": paranoid_timings,
+            "export_bytes": export_meta.get("export_bytes", 0),
+            "export_constants": export_meta.get("export_constants", 0),
             "elapsed_ms": elapsed_ms,
             "project_dir": str(proj_dir) if work_dir is not None else None,
         }

@@ -201,15 +201,41 @@ def _aggregate_spans(raw_spans: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return list(by_stage.values())
 
 
-def _extract_lean_and_vault_metrics(spans: list[dict[str, Any]]) -> tuple[int, dict[str, int]]:
+def _extract_lean_and_vault_metrics(
+    spans: list[dict[str, Any]],
+) -> tuple[int, dict[str, int], int, int, dict[str, dict[str, float]], str]:
     heartbeats = 0
     per_kernel: dict[str, int] = {}
+    export_bytes = 0
+    export_constants = 0
+    frontend_ms = 0.0
+    frontend_engine = "stock"
     for sp in spans:
         if sp.get("stage") == "lean_elaborate":
             heartbeats += int(sp.get("heartbeats", 0))
-        if sp.get("stage") == "vault_5kernel" and isinstance(sp.get("per_kernel_ms"), dict):
-            per_kernel = {str(k): int(v) for k, v in sp["per_kernel_ms"].items()}
-    return heartbeats, per_kernel
+            frontend_ms += float(sp.get("wall_ms", 0.0))
+            if sp.get("frontend_engine"):
+                frontend_engine = str(sp["frontend_engine"])
+        if sp.get("stage") == "vault_5kernel":
+            if isinstance(sp.get("per_kernel_ms"), dict):
+                per_kernel = {str(k): int(v) for k, v in sp["per_kernel_ms"].items()}
+            export_bytes = int(sp.get("export_bytes", 0))
+            export_constants = int(sp.get("export_constants", 0))
+
+    classified: dict[str, dict[str, float]] = {}
+    if per_kernel or frontend_ms > 0:
+        classified = {
+            "frontend_ms": {"lean_elaborate": round(frontend_ms, 3)},
+            "olean_replaying_ms": {
+                k: float(v) for k, v in per_kernel.items() if k in ("leanchecker", "leanchecker_paranoid")
+            },
+            "export_consuming_ms": {
+                k: float(v)
+                for k, v in per_kernel.items()
+                if k in ("leanexport", "nanoda_bin", "con_leche", "con_ron")
+            },
+        }
+    return heartbeats, per_kernel, export_bytes, export_constants, classified, frontend_engine
 
 
 def _warm_worker_loop() -> int:
@@ -500,7 +526,9 @@ def run_benchmark_suite(
                 if not verdict_ok:
                     all_ok = False
 
-                hb, per_kernel = _extract_lean_and_vault_metrics(rep["spans"])
+                hb, per_kernel, exp_bytes, exp_consts, kernel_classes, frontend_engine = _extract_lean_and_vault_metrics(
+                    rep["spans"]
+                )
                 slowest_kernel = ""
                 if per_kernel:
                     sk = max(per_kernel.items(), key=lambda kv: kv[1])
@@ -513,6 +541,7 @@ def run_benchmark_suite(
                     "case_id": cid,
                     "tier": tier,
                     "mode": "warm_worker" if use_warm else "cold_subprocess",
+                    "frontend_engine": frontend_engine,
                     "verdict": rep["verdict"],
                     "expected_verdict": expected,
                     "verdict_matches_expected": verdict_ok,
@@ -526,6 +555,9 @@ def run_benchmark_suite(
                     "peak_rss_mb": rep["peak_rss_mb"],
                     "lean_heartbeats": hb,
                     "vault_per_kernel_ms": per_kernel,
+                    "export_bytes": exp_bytes,
+                    "export_constants": exp_consts,
+                    "kernel_classification": kernel_classes,
                     "spans": rep["spans"],
                 }
                 if rep["stderr_tail"]:
@@ -598,11 +630,14 @@ def diff_runs(baseline_path: Path, current_path: Path) -> tuple[str, bool]:
         b_hb = int(b.get("lean_heartbeats", 0))
         hb_delta_str = "-"
         hb_regressed = False
+        is_alt_frontend = str(c.get("frontend_engine", "stock")) != "stock"
         if b_hb > 0 and c_hb > 0:
             hb_pct = (c_hb - b_hb) / b_hb * 100.0
-            hb_delta_str = f"{hb_pct:+.1f}%"
-            if hb_pct > 5.0:
+            hb_delta_str = f"{hb_pct:+.1f}% (report-only)" if is_alt_frontend else f"{hb_pct:+.1f}%"
+            if (not is_alt_frontend) and hb_pct > 5.0:
                 hb_regressed = True
+        elif is_alt_frontend and b_hb > 0:
+            hb_delta_str = "report-only"
 
         if wall_regressed or hb_regressed:
             passed = False
@@ -860,6 +895,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Retain Lean `-Dtrace.profiler.output` Firefox Profiler flamegraph JSONs in outputs/telemetry/lean_profiles/.",
     )
+    run_p.add_argument(
+        "--slean-bin",
+        type=Path,
+        default=None,
+        help="Opt-in isolated slean bin directory for `lean` and `leanexport` ONLY (all 5 seal kernels remain pinned to stock Lean).",
+    )
     run_p.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST, help="Path to manifest.json.")
     run_p.add_argument("--out", type=Path, default=None, help="Output JSONL path.")
 
@@ -902,6 +943,9 @@ def main(argv: list[str] | None = None) -> int:
     if out_path is None:
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
         out_path = DEFAULT_OUT_DIR / f"bench_{stamp}_{_git_sha()}.jsonl"
+
+    if getattr(args, "slean_bin", None) is not None:
+        os.environ["NILPLIE_SLEAN_BIN_DIR"] = str(args.slean_bin.resolve())
 
     _, ok = run_benchmark_suite(
         manifest_path=getattr(args, "manifest", DEFAULT_MANIFEST),

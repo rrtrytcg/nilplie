@@ -148,6 +148,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional persistent Lake project directory for --verify-lean.",
     )
+    snipe_p.add_argument(
+        "--slean-bin",
+        type=Path,
+        default=None,
+        help="Opt-in isolated slean bin directory for `lean` and `leanexport` ONLY (all 5 seal kernels remain pinned to stock Lean).",
+    )
 
     # --- Subcommand 3: doctor (external tool & sandbox discovery) ---
     sub.add_parser("doctor", help="Inspect Lean toolchain, 5-kernel binaries, CaDiCaL, and WSL2 sandbox status.")
@@ -195,6 +201,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "snipe":
+        if getattr(args, "slean_bin", None) is not None:
+            import os
+
+            os.environ["NILPLIE_SLEAN_BIN_DIR"] = str(args.slean_bin.resolve())
         if args.batch is not None:
             with contextlib.ExitStack() as stack:
                 stream = (
