@@ -1,7 +1,7 @@
 {
-  "title": "nilplie v0.5.1: Exact-Rational Dual-Cone Certificates, partition_rank Bridge, and Lean 4 Contract/Layer CI Gates",
+  "title": "nilplie v0.6.0: 14x Faster 5-Kernel Lean Certificates, RREF+LRAT SAT Symmetry Breaking, Batch Sniping, and Stratified Velocity Benchmarks",
   "upload_type": "software",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "license": "MIT",
   "creators": [
     {
@@ -28,5 +28,5 @@
     "Lean 4",
     "exact arithmetic"
   ],
-  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.5.1 updates v0.5.0 (10.5281/zenodo.25473798) with: (1) `nilplie.dual_cone` \u2014 zero-float minimal signed basis (FLINT `fmpq_mat`), Bland's-rule exact Phase-I Farkas simplex over `fractions.Fraction`, `s4_holden_system()` preset, and standalone zero-import pure-kernel Lean 4.36.0 membership/refutation emitters; (2) exact-rational `partition_rank` <-> `dual_cone` bridge (`certify_slice_combination_in_cone`, `certify_2v2_slice_profile_convex_hull_mod_p`); (3) permanent Lean 4 CI contract and layer-isolation gates (`lean_certs/CheckStatements.lean`, `lean_certs/CheckAllProjectAxioms.lean` + sorted `lean_certs/project-axioms.tsv` covering 815/815 accessible declarations strictly inside {propext, Classical.choice, Quot.sound}, and `lean_certs/check_source.py` enforcing source hygiene, import-layer isolation, zero-float AST compliance across all 24 Python source files, and emitted cert isolation). 60/60 pytest tests passing; ruff 0 errors. Zenodo DOI: https://doi.org/10.5281/zenodo.25510824 | GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.5.1"
+  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.6.0 updates v0.5.1 (10.5281/zenodo.25510824) with: (1) parallel 5-kernel verification + track-sliced prelude/minimal-Init standalone Lean 4.36.0 cert profiles cutting generated LOC by 80-85%, leanexport NDJSON by 8.7x (333 MB -> 38 MB), heartbeats by 58-80%, and 5-kernel TTCR by ~14x (96-101 s -> 6.7-9.0 s) while keeping NilplieCert/Prelude.lean at 0 imports; (2) GL_r(F_2) RREF, block-swap, and Sym(n) diagonal-orbit symmetry breaking + native CaDiCaL LRAT/DRAT UNSAT proof emission in partition_rank.py; (3) warm-worker `nilplie snipe --batch`, `nilplie doctor`, and stratified T0-T3 velocity benchmarks (`nilplie bench` with heartbeats, peak RSS, CI diff gate, and static Markdown/HTML trend reports). 60/60 pytest tests passing; ruff 0 errors; 5/5 check_source.py gates passing. Concept DOI: https://doi.org/10.5281/zenodo.25403231 | GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.6.0"
 }

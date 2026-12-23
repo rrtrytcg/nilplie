@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25403231-007ec6)](https://doi.org/10.5281/zenodo.25403231)
-![Version](https://img.shields.io/badge/version-v0.5.1-1B365D)
+![Version](https://img.shields.io/badge/version-v0.6.0-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
 
@@ -11,6 +11,18 @@ Exact-arithmetic ($\mathbb{Z}$ and $\mathbb{F}_p$, zero floating-point) Python l
 $$
 0 \longrightarrow N \xrightarrow{i} \mathfrak{l} \twoheadrightarrow P \longrightarrow 0 \quad \Longrightarrow \quad \ell \cdot i^*(e) = 0 \qquad \bigl(e \in H^2(\mathfrak{l}; A),\ \text{spells }\mathbf{NilPlie}\bigr)
 $$
+
+## What Is New in `v0.6.0`
+
+1. **14× Faster 5-Kernel Verification (`src/nilplie/certificates.py`):**
+   - **Parallel 5-kernel replay:** Runs `leanchecker --fresh` concurrently with `leanchecker-paranoid`, `leanexport`, `nanoda_bin`, `con-leche`, and `con-ron` (~30% faster wall time, zero soundness change).
+   - **Track-sliced `prelude` + minimal `Init.Data.*` standalone profiles:** Replaced the monolithic 1,064-line inline prelude in standalone auto-refutation and showcase emitters with compact track-specific profiles (`STANDALONE_MODP_PRELUDE`, `STANDALONE_EXTSNF_PRELUDE`, `STANDALONE_TRIVIAL_EXTSNF_PRELUDE`, `STANDALONE_GERSTENHABER_PRELUDE`), while keeping `NilplieCert/Prelude.lean` at `0` imports (`5/5` `check_source.py` gates passing). Cuts standalone cert LOC by **80–85%**, exported `.export` NDJSON by **8.7×** (`333.4 MB → 38.3 MB`), Lean heartbeats by **58–80%**, and end-to-end 5-kernel TTCR by **~13–14×** (`96–101 s → 6.7–9.0 s`).
+2. **Exact SAT Symmetry Breaking & Native CaDiCaL LRAT/DRAT Proofs (`src/nilplie/partition_rank.py`):**
+   - Added `_CNFBuilder.add_lex_le`, `_CNFBuilder.add_rref_symmetry_breaking` ($\mathrm{GL}_r(\mathbb{F}_2)$ quotient), and `exact_crossing_prank_f2_sat` with `"full"` symmetry breaking (simultaneous RREF + $r = s$ block-swap lex-ordering + $\mathrm{Sym}(n)$ diagonal-orbit canonical pinning), turning $S_4$ over $\mathbb{F}_2$ `(1, 5)` from a >25 s timeout into **UNSAT in 274 ms** (>83× faster) and proving `(2, 4)` **UNSAT in 11.95 s**.
+   - Added optional `proof_path` / `proof_format="lrat" | "drat"` to `solve_dimacs_cnf` and `exact_crossing_prank_f2_sat` for independently checkable UNSAT proof artifacts with SHA-256 digests.
+3. **Warm-Worker Batch CLI & Stratified Velocity Benchmarks (`cli.py`, `telemetry.py`, `env_tools.py`, `scripts/run_bench.py`):**
+   - **`nilplie snipe --batch <FILE|->`:** Imports `nilplie` + `python-flint` once and streams JSONL refutations over stdin/stdout (**101.7 ms/conjecture** on a 10-conjecture mixed sweep, removing the ~730 ms cold-start tax).
+   - **`nilplie doctor` & `nilplie bench`:** Stratified T0–T3 benchmark suite (`benchmarks/nilplie_suite/manifest.json`), warm-worker mode, deterministic Lean compile heartbeat capture (`-Dtrace.profiler.output`), real Windows/POSIX `PEAK RSS (MB)` telemetry, CI regression gating (`nilplie bench diff`), and static Markdown/HTML trend reports (`nilplie bench trend`).
 
 ## What Is New in `v0.5.1`
 
@@ -55,12 +67,17 @@ $$
 # 1. Install package (exact-arithmetic core + census & dev tools)
 pip install -e ".[dev]"
 
-# 2. Lint & full test suite (50 tests across v0.1.0-v0.5.0)
-ruff check src tests
+# 2. Lint & full test suite (60 tests across v0.1.0-v0.6.0)
+ruff check src tests scripts
 pytest -v
 
-# 3. Auto-refute with zero-Lake standalone lean -o + 5-kernel --paranoid replay
+# 3. Auto-refute with track-sliced standalone lean -o + 5-kernel --paranoid replay (~7 s)
 nilplie snipe --domain graphs --expr "dim_QCent == dim_Comm" --primes 2,3 --out RefuteQCent.lean --verify-lean --paranoid
+
+# 4. Warm-worker batch streaming & stratified velocity benchmarks
+nilplie doctor
+nilplie bench run --tier T0,T1 --out baseline.jsonl
+nilplie bench trend --dir ./outputs/telemetry
 
 # 4. Parametric family auto-refutation: reproduce the (k+2, 3) Plucker threshold (B_4, B_5, B_6)
 nilplie snipe --family plucker_bk2 --claim qder_eq_pure --min-n 4 --max-n 6 \
@@ -79,11 +96,11 @@ Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenod
 ```bibtex
 @software{menet2026nilplie,
   author       = {Menet, Julien},
-  title        = {{nilplie v0.5.1: Exact-Rational Dual-Cone Certificates, partition\_rank Bridge, and Lean 4 Contract/Layer CI Gates}},
+  title        = {{nilplie v0.6.0: 14x Faster 5-Kernel Lean Certificates, RREF+LRAT SAT Symmetry Breaking, Batch Sniping, and Stratified Velocity Benchmarks}},
   month        = dec,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {0.5.1},
+  version      = {0.6.0},
   doi          = {10.5281/zenodo.25403231},
   url          = {https://doi.org/10.5281/zenodo.25403231}
 }
