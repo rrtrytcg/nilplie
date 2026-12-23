@@ -9,6 +9,7 @@ Strict engineering invariants:
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 import math
 import shutil
@@ -748,6 +749,245 @@ class _CNFBuilder:
             cur = [t, *cur[2:]]
         self._add_xor3_eq(cur[0], cur[1], cur[2], tgt)
 
+    def add_lex_le(self, xs: Sequence[int], ys: Sequence[int], *, strict: bool = False) -> None:
+        """Constrain bitvector `xs <=_lex ys` (or `xs <_lex ys` when `strict=True`), MSB first.
+
+        Sound symmetry-breaking constraint eliminating `r!` summand permutation symmetries in
+        `O(len(xs))` variables and clauses.
+        """
+        if len(xs) != len(ys):
+            raise ValueError(f"Lex comparison length mismatch: {len(xs)} vs {len(ys)}")
+        n = len(xs)
+        if n == 0:
+            if strict:
+                v = self.new_var()
+                self.add_clause(v)
+                self.add_clause(-v)
+            return
+
+        # eq_prev = True means prefix [0..i-1] is equal so far
+        eq_prev: int | None = None
+        for i in range(n):
+            x, y = xs[i], ys[i]
+            # eq_prev -> (x -> y)  i.e.  (!eq_prev OR !x OR y)
+            if eq_prev is None:
+                self.add_clause(-x, y)
+            else:
+                self.add_clause(-eq_prev, -x, y)
+
+            if i < n - 1 or strict:
+                # eq_next <-> (eq_prev AND (x <-> y))
+                eq_next = self.new_var()
+                if eq_prev is None:
+                    self.add_clause(-eq_next, -x, y)
+                    self.add_clause(-eq_next, x, -y)
+                    self.add_clause(eq_next, x, y)
+                    self.add_clause(eq_next, -x, -y)
+                else:
+                    self.add_clause(-eq_next, eq_prev)
+                    self.add_clause(-eq_next, -x, y)
+                    self.add_clause(-eq_next, x, -y)
+                    self.add_clause(eq_next, -eq_prev, x, y)
+                    self.add_clause(eq_next, -eq_prev, -x, -y)
+                eq_prev = eq_next
+        if strict and eq_prev is not None:
+            self.add_clause(-eq_prev)
+
+    def add_rref_symmetry_breaking(self, rows: Sequence[Sequence[int]]) -> None:
+        """Enforce Reduced Row Echelon Form (RREF) on an `r x W` binary factor matrix `rows`.
+
+        Mathematical soundness (GL_r(F_2) quotient):
+        Any rank-`<= r` bilinear sum `sum_{i=0}^{r-1} rows[i] (x) mate[i]` over F_2 can be
+        transformed by an invertible `G in GL_r(F_2)` (`rows' = G * rows`, `mate' = G^{-T} * mate`)
+        so that `rows'` is in unique Reduced Row Echelon Form:
+          1. Nonzero rows have strictly increasing leading-1 (pivot) column indices `p_0 < p_1 < ...`.
+          2. Every other row `k != i` has `0` in column `p_i`.
+          3. Any all-zero rows appear at the bottom (and we may forbid them only when exact rank is fixed;
+             here zero rows are permitted at the bottom so `<= r` remains 100% sound!).
+
+        Eliminates the entire `|GL_r(F_2)|` basis symmetry group (e.g. `168x` for `r=3`, `9.99M x` for `r=5`).
+        """
+        r = len(rows)
+        if r == 0:
+            return
+        w = len(rows[0])
+        if w == 0 or r == 1:
+            return
+
+        # pref_nz[i][j] <-> OR_{c <= j} rows[i][c]  ("row i has a 1 at or before column j")
+        pref_nz: list[list[int]] = []
+        piv: list[list[int]] = []
+        for i in range(r):
+            p_row: list[int] = []
+            piv_row: list[int] = []
+            for j in range(w):
+                x = rows[i][j]
+                if j == 0:
+                    p_row.append(x)
+                    piv_row.append(x)
+                else:
+                    prev = p_row[j - 1]
+                    cur = self.new_var()
+                    # cur <-> prev OR x
+                    self.add_clause(-prev, cur)
+                    self.add_clause(-x, cur)
+                    self.add_clause(prev, x, -cur)
+                    p_row.append(cur)
+
+                    # piv[i][j] <-> (!prev AND x)
+                    pv = self.new_var()
+                    self.add_clause(-pv, -prev)
+                    self.add_clause(-pv, x)
+                    self.add_clause(pv, prev, -x)
+                    piv_row.append(pv)
+            pref_nz.append(p_row)
+            piv.append(piv_row)
+
+        # 1. Strictly increasing pivot columns for consecutive rows (with zero rows allowed at bottom):
+        #    If row i has a 1 at or before col j (pref_nz[i][j]), then row i-1 MUST have a 1 strictly before col j:
+        #    - For j = 0: row i >= 1 cannot have a 1 in col 0 -> rows[i][0] = 0 (since row i-1 can't precede col 0)
+        #    - For j >= 1: pref_nz[i][j] -> pref_nz[i-1][j-1]
+        for i in range(1, r):
+            for j in range(min(i, w)):
+                self.add_clause(-rows[i][j])
+            for j in range(i, w):
+                self.add_clause(-pref_nz[i][j], pref_nz[i - 1][j - 1])
+
+        # 2. RREF column clearing: if piv[i][j] is true, then rows[k][j] = 0 for all k != i.
+        #    (Note: for k > i, condition 1 already forces rows[k][j] = 0; for k < i, this clears above pivots.)
+        for i in range(1, r):
+            for j in range(i, w):
+                pv = piv[i][j]
+                for k in range(i):
+                    self.add_clause(-pv, -rows[k][j])
+
+
+def exact_crossing_prank_f2_sat(
+    n: int,
+    r: int,
+    s: int,
+    *,
+    symmetry_breaking: str = "full",
+    timeout_sec: int = 30,
+    cadical_bin: str | Path | None = None,
+    proof_path: str | Path | None = None,
+    proof_format: str = "lrat",
+) -> dict[str, object]:
+    """Exact F_2 SAT check for Naslund's crossing tensor `S_n = B + C` with `rank(B) <= r`, `rank(R(C)) <= s`.
+
+    `symmetry_breaking` modes:
+      - `"full"` (default): Simultaneous RREF on both blocks (`GL_r(F_2) x GL_s(F_2)` quotient)
+        + `r == s` block-swap lex-ordering (`x2 <-> x3` invariance)
+        + `Sym(n)` diagonal-orbit canonical pinning on row 0 (`a[0][0][0]` or off-diagonal `a[0][0][1]`,
+          plus `Sym(n-1)` stabilizer pinning on `a[0][1][1]`).
+      - `"rref"`: RREF on both blocks only.
+      - `"lex"`: Lex-ordering on summands only.
+      - `"none"`: No symmetry breaking.
+
+    When `proof_path` is provided, CaDiCaL emits an independently checkable LRAT (`proof_format="lrat"`)
+    or DRAT (`proof_format="drat"`) refutation proof on UNSAT.
+    """
+    cnf = _CNFBuilder()
+    a = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(r)]
+    b = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(r)]
+    c = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(s)]
+    d = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(s)]
+
+    for x1 in range(n):
+        for x2 in range(n):
+            for x3 in range(n):
+                for x4 in range(n):
+                    tgt = 1 if (x1 == x4 and x2 == x3) else 0
+                    terms = [cnf.add_and(a[i][x1][x2], b[i][x3][x4]) for i in range(r)]
+                    terms += [cnf.add_and(c[j][x1][x3], d[j][x2][x4]) for j in range(s)]
+                    cnf.add_xor_eq(terms, tgt)
+
+    a_rows = [[a[i][x1][x2] for x1 in range(n) for x2 in range(n)] for i in range(r)]
+    c_rows = [[c[j][x1][x3] for x1 in range(n) for x3 in range(n)] for j in range(s)]
+    if symmetry_breaking in ("rref", "full"):
+        cnf.add_rref_symmetry_breaking(a_rows)
+        cnf.add_rref_symmetry_breaking(c_rows)
+        if symmetry_breaking == "full":
+            # 1. Block-swap symmetry when r == s (invariance under x2 <-> x3)
+            if r == s and r > 0:
+                cnf.add_lex_le(a_rows[0], c_rows[0])
+            # 2. Sym(n) diagonal-orbit canonical pinning on the A-block (invariance under diagonal sigma in Sym(n))
+            if n >= 2 and r >= 1:
+                # If a[0][0][0] = 0, then NO row in A has any diagonal 1 (otherwise swapping (0 u) puts a 1 at col 0)
+                for i in range(r):
+                    for u in range(n):
+                        cnf.add_clause(a[0][0][0], -a[i][u][u])
+                # And if a[0][0][0] = 0 and a_rows[0] is nonzero, some off-diagonal (u, v) maps to (0, 1)
+                for x1 in range(n):
+                    for x2 in range(n):
+                        if (x1, x2) not in ((0, 0), (0, 1)):
+                            cnf.add_clause(a[0][0][0], a[0][0][1], -a[0][x1][x2])
+                # 3. Sym(n-1) stabilizer of 0: if a[0][0][0] = 1 and a[0] has any other diagonal 1, map it to (1, 1)
+                if n >= 3:
+                    for u in range(2, n):
+                        cnf.add_clause(-a[0][0][0], a[0][1][1], -a[0][u][u])
+    elif symmetry_breaking == "lex":
+        for i in range(r - 1):
+            cnf.add_lex_le(a_rows[i], a_rows[i + 1])
+        for j in range(s - 1):
+            cnf.add_lex_le(c_rows[j], c_rows[j + 1])
+    elif symmetry_breaking != "none":
+        raise ValueError(f"Unknown symmetry_breaking mode: {symmetry_breaking!r}")
+
+    t0 = time.perf_counter_ns()
+    status, model = solve_dimacs_cnf(
+        cnf.num_vars,
+        cnf.clauses,
+        timeout_sec=timeout_sec,
+        cadical_bin=cadical_bin,
+        proof_path=proof_path,
+        proof_format=proof_format,
+    )
+    elapsed_ms = int((time.perf_counter_ns() - t0) // 1_000_000)
+
+    verified = False
+    if status == "SAT" and model is not None:
+        ok = True
+        for x1 in range(n):
+            for x2 in range(n):
+                for x3 in range(n):
+                    for x4 in range(n):
+                        lhs = sum(
+                            (1 if model.get(a[i][x1][x2], 0) else 0)
+                            * (1 if model.get(b[i][x3][x4], 0) else 0)
+                            for i in range(r)
+                        ) + sum(
+                            (1 if model.get(c[j][x1][x3], 0) else 0)
+                            * (1 if model.get(d[j][x2][x4], 0) else 0)
+                            for j in range(s)
+                        )
+                        if (lhs & 1) != (1 if (x1 == x4 and x2 == x3) else 0):
+                            ok = False
+                            break
+        verified = ok
+
+    out: dict[str, object] = {
+        "n": n,
+        "r": r,
+        "s": s,
+        "sum": r + s,
+        "symmetry_breaking": symmetry_breaking,
+        "status": status,
+        "verified": verified,
+        "elapsed_ms": elapsed_ms,
+        "num_vars": cnf.num_vars,
+        "num_clauses": len(cnf.clauses),
+    }
+    if proof_path is not None and status == "UNSAT":
+        pp = Path(proof_path)
+        if pp.is_file():
+            raw_bytes = pp.read_bytes()
+            out["proof_path"] = str(pp)
+            out["proof_format"] = proof_format
+            out["proof_bytes"] = len(raw_bytes)
+            out["proof_sha256"] = hashlib.sha256(raw_bytes).hexdigest()
+    return out
+
 
 def solve_dimacs_cnf(
     num_vars: int,
@@ -755,8 +995,14 @@ def solve_dimacs_cnf(
     *,
     timeout_sec: int = 30,
     cadical_bin: str | Path | None = None,
+    proof_path: str | Path | None = None,
+    proof_format: str = "lrat",
 ) -> tuple[str, dict[int, int] | None]:
-    """Solve a DIMACS CNF instance via native `cadical` (`exit 10` = SAT, `exit 20` = UNSAT)."""
+    """Solve a DIMACS CNF instance via native `cadical` (`exit 10` = SAT, `exit 20` = UNSAT).
+
+    When `proof_path` is provided, CaDiCaL writes an ASCII LRAT (`proof_format="lrat"`) or
+    DRAT (`proof_format="drat"`) proof artifact for independent UNSAT checking.
+    """
     binary = Path(cadical_bin) if cadical_bin is not None else discover_cadical_binary()
     if binary is None or not binary.is_file():
         raise FileNotFoundError("CaDiCaL binary not found on PATH or inside Lean 4 toolchain.")
@@ -769,9 +1015,22 @@ def solve_dimacs_cnf(
     with tempfile.TemporaryDirectory(prefix="nilplie_sat_") as td:
         cnf_path = Path(td) / "problem.cnf"
         cnf_path.write_text(cnf_text, encoding="ascii", newline="\n")
+        cmd = [str(binary), "-q"]
+        if proof_path is not None:
+            pp = Path(proof_path)
+            pp.parent.mkdir(parents=True, exist_ok=True)
+            fmt = proof_format.strip().lower()
+            if fmt == "lrat":
+                cmd.extend(["--lrat=true", "--binary=false", str(cnf_path), str(pp)])
+            elif fmt == "drat":
+                cmd.extend(["--binary=false", str(cnf_path), str(pp)])
+            else:
+                raise ValueError(f"Unsupported proof_format: {proof_format!r} (expected 'lrat' or 'drat').")
+        else:
+            cmd.append(str(cnf_path))
         try:
             res = subprocess.run(
-                [str(binary), "-q", str(cnf_path)],
+                cmd,
                 capture_output=True,
                 text=True,
                 timeout=timeout_sec,

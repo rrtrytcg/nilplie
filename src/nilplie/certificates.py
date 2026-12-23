@@ -65,11 +65,431 @@ from nilplie.flint_linalg import (
 )
 from nilplie.ingestion import free_nilpotent_2_3, vergne_filiform
 from nilplie.operators import operator_linear_system
+from nilplie.telemetry import span, telemetry_enabled
 from nilplie.tensor import IntegralStructureTensor
 
 ALLOWED_LEAN_AXIOMS: frozenset[str] = frozenset({"propext", "Classical.choice", "Quot.sound"})
 
 LEAN_TOOLCHAIN = "leanprover/lean4:v4.36.0\n"
+
+# Minimal `prelude` + core `Init.Data.*` profiles for standalone auto-refutation certs:
+# avoids exporting the full 333 MB `Init` closure and avoids re-elaborating unused
+# structures/proofs from the 1,064-line monolithic `PRELUDE_LEAN` (which remains 0-import
+# for `NilplieCert/Prelude.lean`).
+_STANDALONE_CORE_BTREE = r'''prelude
+import Init.Data.Int.DivMod.Basic
+import Init.Data.List.Basic
+import Init.Data.List.Range
+
+namespace NilplieCert
+
+abbrev SparseRow := List (Nat × Int)
+
+inductive BTree (α : Type) where
+  | empty : BTree α
+  | node : Nat → α → BTree α → BTree α → BTree α
+
+abbrev SparseMat := BTree SparseRow
+
+def BTree.lookup {α : Type} (dflt : α) : BTree α → Nat → α
+  | .empty, _ => dflt
+  | .node k v l r, x =>
+    if x == k then v
+    else if x < k then l.lookup dflt x
+    else r.lookup dflt x
+
+def BTree.map {α β : Type} (f : α → β) : BTree α → BTree β
+  | .empty => .empty
+  | .node k v l r => .node k (f v) (l.map f) (r.map f)
+
+def isSortedRowAux (ncols : Nat) : Option Nat → SparseRow → Bool
+  | _, [] => true
+  | none, (j, v) :: xs => (j < ncols) && (v != 0) && isSortedRowAux ncols (some j) xs
+  | some prev, (j, v) :: xs => (prev < j) && (j < ncols) && (v != 0) && isSortedRowAux ncols (some j) xs
+
+def isSortedRow (ncols : Nat) (row : SparseRow) : Bool :=
+  isSortedRowAux ncols none row
+
+def isValidMatRange (ncols : Nat) : Nat → Nat → SparseMat → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    (lo ≤ k) && (k < hi) && isSortedRow ncols v
+      && isValidMatRange ncols lo k l
+      && isValidMatRange ncols (k + 1) hi r
+
+def isValidMat (nrows ncols : Nat) (A : SparseMat) : Bool :=
+  isValidMatRange ncols 0 nrows A
+
+def isIdentityRange : Nat → Nat → SparseMat → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    (lo ≤ k) && (k < hi) && (v == [(k, 1)])
+      && isIdentityRange lo k l
+      && isIdentityRange (k + 1) hi r
+
+def isIdentityMat (n : Nat) (A : SparseMat) : Bool :=
+  isIdentityRange 0 n A
+'''
+
+STANDALONE_MODP_PRELUDE = _STANDALONE_CORE_BTREE + r'''
+def insertEntryMod (p : Int) (j : Nat) (v : Int) : SparseRow → SparseRow
+  | [] =>
+    let r := v % p
+    if r == 0 then [] else [(j, r)]
+  | (j2, v2) :: ys =>
+    if j == j2 then
+      let s := (v + v2) % p
+      if s == 0 then ys else (j, s) :: ys
+    else if j < j2 then
+      let r := v % p
+      if r == 0 then (j2, v2) :: ys else (j, r) :: (j2, v2) :: ys
+    else
+      (j2, v2) :: insertEntryMod p j v ys
+
+def addScaledRowMod (p c : Int) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (j, v) :: xs, acc => addScaledRowMod p c xs (insertEntryMod p j (c * v) acc)
+
+def mulRowModAux (p : Int) (tB : SparseMat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (k, a) :: xs, acc => mulRowModAux p tB xs (addScaledRowMod p a (tB.lookup [] k) acc)
+
+def sparseMulMod (p : Int) (A B : SparseMat) : SparseMat :=
+  A.map (fun rowA => mulRowModAux p B rowA [])
+
+def rowGet : SparseRow → Nat → Int
+  | [], _ => 0
+  | (c, v) :: xs, j => if c == j then v else rowGet xs j
+
+def matGet (A : SparseMat) (i j : Nat) : Int :=
+  rowGet (A.lookup [] i) j
+
+def isZeroRange : Nat → Nat → SparseMat → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    (lo ≤ k) && (k < hi) && (v == [])
+      && isZeroRange lo k l
+      && isZeroRange (k + 1) hi r
+
+def isZeroMat (m : Nat) (A : SparseMat) : Bool :=
+  isZeroRange 0 m A
+
+def extractRowAux (p : Int) (M : SparseMat) (rIdx : Nat) : Nat → List Nat → SparseRow
+  | _, [] => []
+  | jNew, cOrig :: cs =>
+    let v := (matGet M rIdx cOrig) % p
+    let rest := extractRowAux p M rIdx (jNew + 1) cs
+    if v == 0 then rest else (jNew, v) :: rest
+
+def listGetNatD (dflt : Nat) : List Nat → Nat → Nat
+  | [], _ => dflt
+  | x :: _, 0 => x
+  | _ :: xs, n + 1 => listGetNatD dflt xs n
+
+def isSubmatrixRange (p : Int) (M : SparseMat) (rowIdxs colIdxs : List Nat) :
+    Nat → Nat → SparseMat → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    let origR := listGetNatD 0 rowIdxs k
+    let expected := extractRowAux p M origR 0 colIdxs
+    (lo ≤ k) && (k < hi) && (v == expected)
+      && isSubmatrixRange p M rowIdxs colIdxs lo k l
+      && isSubmatrixRange p M rowIdxs colIdxs (k + 1) hi r
+
+def isSubmatrixMod (p : Int) (M : SparseMat) (rowIdxs colIdxs : List Nat) (subM : SparseMat) : Bool :=
+  isSubmatrixRange p M rowIdxs colIdxs 0 rowIdxs.length subM
+
+def allDistinctLt (bound : Nat) : List Nat → Bool
+  | [] => true
+  | x :: xs => (x < bound) && !(xs.contains x) && allDistinctLt bound xs
+
+structure ModPRankCert (p : Int) (m n r : Nat)
+    (M subM subInv K Ksub KsubInv : SparseMat)
+    (pivRows pivCols kerCols : List Nat) : Prop where
+  p_ge_two : p ≥ 2
+  validM : isValidMat m n M = true
+  pivRows_ok : pivRows.length = r ∧ allDistinctLt m pivRows = true
+  pivCols_ok : pivCols.length = r ∧ allDistinctLt n pivCols = true
+  subM_linked : isSubmatrixMod p M pivRows pivCols subM = true
+  validSubInv : isValidMat r r subInv = true
+  lower_bound : isIdentityMat r (sparseMulMod p subM subInv) = true
+  validK : isValidMat (m - r) m K = true
+  upper_annihilates : isZeroMat (m - r) (sparseMulMod p K M) = true
+  kerCols_ok : kerCols.length = m - r ∧ allDistinctLt m kerCols = true
+  Ksub_linked : isSubmatrixMod p K (List.range (m - r)) kerCols Ksub = true
+  validKsubInv : isValidMat (m - r) (m - r) KsubInv = true
+  upper_indep : isIdentityMat (m - r) (sparseMulMod p Ksub KsubInv) = true
+
+structure ModPNullityDiffCert (p : Int) (m1 n1 r1 m2 n2 r2 : Nat)
+    (M1 subM1 subInv1 K1 Ksub1 KsubInv1 : SparseMat)
+    (pivRows1 pivCols1 kerCols1 : List Nat)
+    (M2 subM2 subInv2 K2 Ksub2 KsubInv2 : SparseMat)
+    (pivRows2 pivCols2 kerCols2 : List Nat) : Prop where
+  rank1 : ModPRankCert p m1 n1 r1 M1 subM1 subInv1 K1 Ksub1 KsubInv1 pivRows1 pivCols1 kerCols1
+  rank2 : ModPRankCert p m2 n2 r2 M2 subM2 subInv2 K2 Ksub2 KsubInv2 pivRows2 pivCols2 kerCols2
+  nullity_ne : n1 - r1 ≠ n2 - r2
+
+structure ModPNullityNeTargetCert (p : Int) (m n r target : Nat)
+    (M subM subInv K Ksub KsubInv : SparseMat)
+    (pivRows pivCols kerCols : List Nat) : Prop where
+  rankCert : ModPRankCert p m n r M subM subInv K Ksub KsubInv pivRows pivCols kerCols
+  nullity_ne : n - r ≠ target
+
+end NilplieCert
+'''
+
+STANDALONE_EXTSNF_PRELUDE = _STANDALONE_CORE_BTREE + r'''
+def insertEntry (j : Nat) (v : Int) : SparseRow → SparseRow
+  | [] => if v == 0 then [] else [(j, v)]
+  | (j2, v2) :: ys =>
+    if j == j2 then
+      let s := v + v2
+      if s == 0 then ys else (j, s) :: ys
+    else if j < j2 then
+      if v == 0 then (j2, v2) :: ys else (j, v) :: (j2, v2) :: ys
+    else
+      (j2, v2) :: insertEntry j v ys
+
+def addScaledRow (c : Int) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (j, v) :: xs, acc => addScaledRow c xs (insertEntry j (c * v) acc)
+
+def mulRowAux (tB : SparseMat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (k, a) :: xs, acc => mulRowAux tB xs (addScaledRow a (tB.lookup [] k) acc)
+
+def sparseMul (A B : SparseMat) : SparseMat :=
+  A.map (fun rowA => mulRowAux B rowA [])
+
+def isDiagRange (ds : BTree Int) : Nat → Nat → SparseMat → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    let d := ds.lookup 0 k
+    let expected : SparseRow := if d == 0 then [] else [(k, d)]
+    (lo ≤ k) && (k < hi) && (v == expected)
+      && isDiagRange ds lo k l
+      && isDiagRange ds (k + 1) hi r
+
+def isDiagMat (m : Nat) (ds : BTree Int) (A : SparseMat) : Bool :=
+  isDiagRange ds 0 m A
+
+def isDiagKeysRange : Nat → Nat → BTree Int → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    (lo ≤ k) && (k < hi) && (v > 0)
+      && isDiagKeysRange lo k l
+      && isDiagKeysRange (k + 1) hi r
+
+def checkSNFDivAux : Option Int → BTree Int → Option Int
+  | none, _ => none
+  | some prev, .empty => some prev
+  | some prev, .node _ d l r =>
+    match checkSNFDivAux (some prev) l with
+    | none => none
+    | some pLeft =>
+      if (d > 0) && (d % pLeft == 0) then checkSNFDivAux (some d) r
+      else none
+
+def isSNFDiagonal (r : Nat) (ds : BTree Int) : Bool :=
+  isDiagKeysRange 0 r ds && (checkSNFDivAux (some 1) ds).isSome
+
+def torsionCount (p : Int) : BTree Int → Nat
+  | .empty => 0
+  | .node _ d l r => (if d % p == 0 then 1 else 0) + torsionCount p l + torsionCount p r
+
+structure ExtendedSNFCert (m n r : Nat) (ds : BTree Int) (M U Uinv V Vinv : SparseMat) : Prop where
+  validM : isValidMat m n M = true
+  validU : isValidMat m m U = true
+  validUinv : isValidMat m m Uinv = true
+  validV : isValidMat n n V = true
+  validVinv : isValidMat n n Vinv = true
+  snf_diag_valid : isSNFDiagonal r ds = true
+  u_right_inv : isIdentityMat m (sparseMul U Uinv) = true
+  u_left_inv : isIdentityMat m (sparseMul Uinv U) = true
+  v_right_inv : isIdentityMat n (sparseMul V Vinv) = true
+  v_left_inv : isIdentityMat n (sparseMul Vinv V) = true
+  umv_eq_diag : isDiagMat m ds (sparseMul (sparseMul U M) V) = true
+
+def ExtendedSNFCert.nullityQ {m n r : Nat} {ds : BTree Int} {M U Uinv V Vinv : SparseMat}
+    (_ : ExtendedSNFCert m n r ds M U Uinv V Vinv) : Nat :=
+  n - r
+
+def ExtendedSNFCert.nullityModP {m n r : Nat} {ds : BTree Int} {M U Uinv V Vinv : SparseMat}
+    (_ : ExtendedSNFCert m n r ds M U Uinv V Vinv) (p : Int) : Nat :=
+  (n - r) + torsionCount p ds
+
+def ExtendedSNFCert.rankModP {m n r : Nat} {ds : BTree Int} {M U Uinv V Vinv : SparseMat}
+    (_ : ExtendedSNFCert m n r ds M U Uinv V Vinv) (p : Int) : Nat :=
+  r - torsionCount p ds
+
+end NilplieCert
+'''
+
+STANDALONE_TRIVIAL_EXTSNF_PRELUDE = STANDALONE_EXTSNF_PRELUDE.removesuffix("\nend NilplieCert\n") + r'''
+structure TrivialSNFRightInvCert (m n : Nat) (M R : SparseMat) : Prop where
+  validM : isValidMat m n M = true
+  validR : isValidMat n m R = true
+  right_inv : isIdentityMat m (sparseMul M R) = true
+
+structure TrivialSNFFactorizationCert (m n r : Nat) (M P Lp Q Rq : SparseMat) : Prop where
+  validM : isValidMat m n M = true
+  validP : isValidMat m r P = true
+  validLp : isValidMat r m Lp = true
+  validQ : isValidMat r n Q = true
+  validRq : isValidMat n r Rq = true
+  factorization : sparseMul P Q = M
+  left_inv_P : isIdentityMat r (sparseMul Lp P) = true
+  right_inv_Q : isIdentityMat r (sparseMul Q Rq) = true
+
+end NilplieCert
+'''
+
+STANDALONE_GERSTENHABER_PRELUDE = _STANDALONE_CORE_BTREE + r'''
+def insertEntry (j : Nat) (v : Int) : SparseRow → SparseRow
+  | [] => if v == 0 then [] else [(j, v)]
+  | (j2, v2) :: ys =>
+    if j == j2 then
+      let s := v + v2
+      if s == 0 then ys else (j, s) :: ys
+    else if j < j2 then
+      if v == 0 then (j2, v2) :: ys else (j, v) :: (j2, v2) :: ys
+    else
+      (j2, v2) :: insertEntry j v ys
+
+def insertEntryMod (p : Int) (j : Nat) (v : Int) : SparseRow → SparseRow
+  | [] =>
+    let r := v % p
+    if r == 0 then [] else [(j, r)]
+  | (j2, v2) :: ys =>
+    if j == j2 then
+      let s := (v + v2) % p
+      if s == 0 then ys else (j, s) :: ys
+    else if j < j2 then
+      let r := v % p
+      if r == 0 then (j2, v2) :: ys else (j, r) :: (j2, v2) :: ys
+    else
+      (j2, v2) :: insertEntryMod p j v ys
+
+def addScaledRow (c : Int) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (j, v) :: xs, acc => addScaledRow c xs (insertEntry j (c * v) acc)
+
+def addScaledRowMod (p c : Int) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (j, v) :: xs, acc => addScaledRowMod p c xs (insertEntryMod p j (c * v) acc)
+
+def mulRowAux (tB : SparseMat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (k, a) :: xs, acc => mulRowAux tB xs (addScaledRow a (tB.lookup [] k) acc)
+
+def mulRowModAux (p : Int) (tB : SparseMat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (k, a) :: xs, acc => mulRowModAux p tB xs (addScaledRowMod p a (tB.lookup [] k) acc)
+
+def sparseMul (A B : SparseMat) : SparseMat :=
+  A.map (fun rowA => mulRowAux B rowA [])
+
+def sparseMulMod (p : Int) (A B : SparseMat) : SparseMat :=
+  A.map (fun rowA => mulRowModAux p B rowA [])
+
+def mulOptMod (p : Int) (A B : SparseMat) : SparseMat :=
+  if p ≥ 2 then sparseMulMod p A B else sparseMul A B
+
+def rowGet : SparseRow → Nat → Int
+  | [], _ => 0
+  | (c, v) :: xs, j => if c == j then v else rowGet xs j
+
+def matGet (A : SparseMat) (i j : Nat) : Int :=
+  rowGet (A.lookup [] i) j
+
+def isZeroRange : Nat → Nat → SparseMat → Bool
+  | lo, hi, .empty => !(lo < hi)
+  | lo, hi, .node k v l r =>
+    (lo ≤ k) && (k < hi) && (v == [])
+      && isZeroRange lo k l
+      && isZeroRange (k + 1) hi r
+
+def isZeroMat (m : Nat) (A : SparseMat) : Bool :=
+  isZeroRange 0 m A
+
+def pairIdx (d a b : Nat) : Nat :=
+  a * (2 * d - a - 1) / 2 + (b - a - 1)
+
+def evalC2Aux (cCol : SparseMat) (base : Nat) (sgn : Int) : Nat → SparseRow → SparseRow
+  | 0, acc => acc
+  | w + 1, acc =>
+    let v := matGet cCol (base + w) 0
+    evalC2Aux cCol base sgn w (if v == 0 then acc else insertEntry w (sgn * v) acc)
+
+def evalC2 (d : Nat) (cCol : SparseMat) (a b : Nat) : SparseRow :=
+  if a == b then []
+  else if a < b then evalC2Aux cCol (pairIdx d a b * d) 1 d []
+  else evalC2Aux cCol (pairIdx d b a * d) (-1) d []
+
+def compC2List (d : Nat) (cCol : SparseMat) (z : Nat) : SparseRow → SparseRow → SparseRow
+  | [], acc => acc
+  | (mid, v1) :: rest, acc =>
+    compC2List d cCol z rest (addScaledRow v1 (evalC2 d cCol mid z) acc)
+
+def sqTriple (d : Nat) (cCol : SparseMat) (x y z : Nat) : SparseRow :=
+  let r1 := compC2List d cCol z (evalC2 d cCol x y) []
+  let r2 := compC2List d cCol x (evalC2 d cCol y z) r1
+  compC2List d cCol y (evalC2 d cCol z x) r2
+
+def checkSqRowAux (p : Int) (sqCol : SparseMat) (base : Nat) (expected : SparseRow) : Nat → Bool
+  | 0 => true
+  | w + 1 =>
+    let got := matGet sqCol (base + w) 0
+    let raw := rowGet expected w
+    let expV := if p ≥ 2 then raw % p else raw
+    (got == expV) && checkSqRowAux p sqCol base expected w
+
+def triplesZAux (x y d : Nat) : Nat → List (Nat × Nat × Nat)
+  | 0 => []
+  | k + 1 =>
+    let z := d - 1 - k
+    if y < z then (x, y, z) :: triplesZAux x y d k else triplesZAux x y d k
+
+def triplesYAux (x d : Nat) : Nat → List (Nat × Nat × Nat)
+  | 0 => []
+  | k + 1 =>
+    let y := d - 1 - k
+    (if x < y then triplesZAux x y d d else []) ++ triplesYAux x d k
+
+def triplesXAux (d : Nat) : Nat → List (Nat × Nat × Nat)
+  | 0 => []
+  | k + 1 =>
+    let x := d - 1 - k
+    triplesYAux x d d ++ triplesXAux d k
+
+def triplesList (d : Nat) : List (Nat × Nat × Nat) :=
+  triplesXAux d d
+
+def checkSqTriplesAux (p : Int) (d : Nat) (cCol sqCol : SparseMat) :
+    Nat → List (Nat × Nat × Nat) → Bool
+  | _, [] => true
+  | tIdx, (x, y, z) :: rest =>
+    let expected := sqTriple d cCol x y z
+    checkSqRowAux p sqCol (tIdx * d) expected d &&
+    checkSqTriplesAux p d cCol sqCol (tIdx + 1) rest
+
+def checkSqCol (p : Int) (d : Nat) (cCol sqCol : SparseMat) : Bool :=
+  checkSqTriplesAux p d cCol sqCol 0 (triplesList d)
+
+structure GerstenhaberObstructionCert (p : Int) (d nrows3 ncols2 : Nat)
+    (d2 cCol sqCol lamRow : SparseMat) : Prop where
+  p_valid : p = 0 ∨ p ≥ 2
+  validD2 : isValidMat nrows3 ncols2 d2 = true
+  validC : isValidMat ncols2 1 cCol = true
+  validSq : isValidMat nrows3 1 sqCol = true
+  validLam : isValidMat 1 nrows3 lamRow = true
+  c_is_cocycle : isZeroMat nrows3 (mulOptMod p d2 cCol) = true
+  sq_is_gerstenhaber : checkSqCol p d cCol sqCol = true
+  lam_annihilates_im : isZeroMat 1 (mulOptMod p lamRow d2) = true
+  pairing_nonzero : matGet (mulOptMod p lamRow sqCol) 0 0 ≠ 0
+
+end NilplieCert
+'''
 
 PRELUDE_LEAN = r'''/-!
 # NilplieCert.Prelude — Zero-Dependency Pure-Kernel Certificate Checker (Lean 4.36.0)
@@ -434,13 +854,26 @@ def checkSqRowAux (p : Int) (sqCol : SparseMat) (base : Nat) (expected : SparseR
     let expV := if p ≥ 2 then raw % p else raw
     (got == expV) && checkSqRowAux p sqCol base expected w
 
+def triplesZAux (x y d : Nat) : Nat → List (Nat × Nat × Nat)
+  | 0 => []
+  | k + 1 =>
+    let z := d - 1 - k
+    if y < z then (x, y, z) :: triplesZAux x y d k else triplesZAux x y d k
+
+def triplesYAux (x d : Nat) : Nat → List (Nat × Nat × Nat)
+  | 0 => []
+  | k + 1 =>
+    let y := d - 1 - k
+    (if x < y then triplesZAux x y d d else []) ++ triplesYAux x d k
+
+def triplesXAux (d : Nat) : Nat → List (Nat × Nat × Nat)
+  | 0 => []
+  | k + 1 =>
+    let x := d - 1 - k
+    triplesYAux x d d ++ triplesXAux d k
+
 def triplesList (d : Nat) : List (Nat × Nat × Nat) :=
-  (List.range d).flatMap fun x =>
-    (List.range d).flatMap fun y =>
-      if x < y then
-        (List.range d).filterMap fun z =>
-          if y < z then some (x, y, z) else none
-      else []
+  triplesXAux d d
 
 def checkSqTriplesAux (p : Int) (d : Nat) (cCol sqCol : SparseMat) :
     Nat → List (Nat × Nat × Nat) → Bool
@@ -1396,8 +1829,9 @@ def emit_k3_seven_flattening_blind_cert(
     """
     axes = [hmodel.v_indices, hmodel.v_indices, hmodel.v_indices, hmodel.e_indices]
     ns = _sanitize_lean_ident(module_name)
+    standalone_pre = PRELUDE_LEAN if hmodel.m == 2 else STANDALONE_TRIVIAL_EXTSNF_PRELUDE
     header = (
-        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        standalone_pre + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
         if standalone
         else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
     )
@@ -1442,7 +1876,7 @@ def emit_k3_2v2_torsion_cert(
     axes = [hmodel.v_indices, hmodel.v_indices, hmodel.v_indices, hmodel.e_indices]
     ns = _sanitize_lean_ident(module_name)
     header = (
-        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        STANDALONE_TRIVIAL_EXTSNF_PRELUDE + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
         if standalone
         else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
     )
@@ -1512,7 +1946,7 @@ def emit_graph_h2_neg2_torsion_cert(
 
     ns = _sanitize_lean_ident(module_name)
     header = (
-        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        STANDALONE_EXTSNF_PRELUDE + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
         if standalone
         else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
     )
@@ -1542,14 +1976,17 @@ def emit_graph_cert_standalone(
     include_h2_neg2: bool = False,
     prime: int = 3,
     module_name: str = "GraphCert",
+    include_bridge: bool = True,
 ) -> tuple[str, list[str]]:
     """Emit a single standalone zero-dep Lean 4 certificate file for any graph `g6`
     (universal flattening SNFs via Track 1, optional Paper 4 twist, optional Track 2 H^2_CE_{-2}).
+    Set `include_bridge=False` to emit the minimal `prelude` + core `Init.Data.*` profile (~181 LOC).
     """
     model = from_graph6(g6)
     axes = [model.v_indices, model.v_indices, model.e_indices]
     ns = _sanitize_lean_ident(module_name)
-    blocks: list[str] = [PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"]
+    pre = PRELUDE_LEAN if include_bridge else STANDALONE_TRIVIAL_EXTSNF_PRELUDE
+    blocks: list[str] = [pre + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"]
     all_theorems: list[str] = []
 
     for mode in (1, 2, 3):
@@ -1624,7 +2061,9 @@ def emit_hypergraph_cert_standalone(
         )
 
     ns = _sanitize_lean_ident(module_name)
-    blocks: list[str] = [PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"]
+    blocks: list[str] = [
+        STANDALONE_TRIVIAL_EXTSNF_PRELUDE + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+    ]
     all_theorems: list[str] = []
     for mode in (1, 2, 3, 4):
         mat = hm.tensor.mode_flattening(mode, axis_indices=axes)
@@ -1969,7 +2408,7 @@ def emit_mod_p_nullity_diff_cert(
 
     ns = _sanitize_lean_ident(module_name)
     header = (
-        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        STANDALONE_MODP_PRELUDE + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
         if standalone
         else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
     )
@@ -2008,7 +2447,7 @@ def emit_mod_p_nullity_ne_target_cert(
 
     ns = _sanitize_lean_ident(module_name)
     header = (
-        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        STANDALONE_MODP_PRELUDE + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
         if standalone
         else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
     )
@@ -2064,7 +2503,7 @@ def emit_gerstenhaber_obstruction_cert(
 
     ns = _sanitize_lean_ident(module_name)
     header = (
-        PRELUDE_LEAN + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
+        STANDALONE_GERSTENHABER_PRELUDE + f"\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
         if standalone
         else f"import NilplieCert.Prelude\n\nnamespace NilplieCert.{ns}\nopen NilplieCert\n"
     )
@@ -2285,6 +2724,10 @@ def verify_lean_cert_code(
             "\n".join(ax_lines) + "\n", encoding="utf-8", newline="\n"
         )
 
+        prof_json_path: Path | None = None
+        if not use_lake and (telemetry_enabled() or os.environ.get("NILPLIE_PROFILE_LEAN_DIR")):
+            prof_json_path = proj_dir / f"{mod}_profiler.json"
+
         if use_lake:
             (proj_dir / "lean-toolchain").write_text(LEAN_TOOLCHAIN, encoding="utf-8", newline="\n")
             (proj_dir / "lakefile.toml").write_text(
@@ -2302,22 +2745,51 @@ def verify_lean_cert_code(
             chk_cmd = ["lake", "env", "leanchecker", "--fresh", mod]
         else:
             exec_env = _lean_path_env(proj_dir)
-            build_cmd = ["lean", "-o", str(proj_dir / f"{mod}.olean"), str(proj_dir / f"{mod}.lean")]
+            build_cmd = ["lean"]
+            if prof_json_path is not None:
+                build_cmd.extend(
+                    [
+                        "-Dtrace.profiler=true",
+                        "-Dtrace.profiler.useHeartbeats=true",
+                        f"-Dtrace.profiler.output={prof_json_path}",
+                    ]
+                )
+            build_cmd.extend(["-o", str(proj_dir / f"{mod}.olean"), str(proj_dir / f"{mod}.lean")])
             ax_cmd = ["lean", "VerifyAxioms.lean"]
             chk_cmd = ["leanchecker", "--fresh", mod]
 
-        r_build = subprocess.run(
-            build_cmd,
-            cwd=proj_dir,
-            env=exec_env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if r_build.returncode != 0:
-            raise RuntimeError(
-                f"`{' '.join(build_cmd)}` failed (rc={r_build.returncode}):\n{r_build.stdout}\n{r_build.stderr}"
+        heartbeats = 0
+        with span("lean_elaborate", module=mod, decls=len(theorems)) as elab_sp:
+            r_build = subprocess.run(
+                build_cmd,
+                cwd=proj_dir,
+                env=exec_env,
+                capture_output=True,
+                text=True,
+                check=False,
             )
+            if r_build.returncode != 0:
+                raise RuntimeError(
+                    f"`{' '.join(build_cmd)}` failed (rc={r_build.returncode}):\n{r_build.stdout}\n{r_build.stderr}"
+                )
+            if prof_json_path is not None and prof_json_path.is_file():
+                try:
+                    prof_data = json.loads(prof_json_path.read_text(encoding="utf-8"))
+                    hb_total = 0
+                    for th in prof_data.get("threads", []):
+                        samples = th.get("samples", {})
+                        weights = samples.get("weight", [])
+                        if isinstance(weights, list):
+                            hb_total += sum(w for w in weights if isinstance(w, int))
+                    heartbeats = hb_total
+                except (OSError, json.JSONDecodeError, ValueError):
+                    heartbeats = 0
+                prof_out_dir = os.environ.get("NILPLIE_PROFILE_LEAN_DIR", "").strip()
+                if prof_out_dir:
+                    dest_dir = Path(prof_out_dir)
+                    dest_dir.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(prof_json_path, dest_dir / f"{mod}_profiler.json")
+            elab_sp["heartbeats"] = heartbeats
 
         r_ax = subprocess.run(
             ax_cmd,
@@ -2344,29 +2816,53 @@ def verify_lean_cert_code(
         if disallowed:
             raise RuntimeError(f"Disallowed axioms detected: {disallowed} (all: {sorted(axioms_found)})")
 
-        r_chk = subprocess.run(
-            chk_cmd,
-            cwd=proj_dir,
-            env=exec_env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if r_chk.returncode != 0:
-            raise RuntimeError(
-                f"`leanchecker --fresh {mod}` failed (rc={r_chk.returncode}):\n{r_chk.stdout}\n{r_chk.stderr}"
-            )
-
         paranoid_accepted: list[str] = []
         paranoid_timings: dict[str, int] = {}
-        if paranoid:
-            paranoid_accepted, paranoid_timings = _run_paranoid_external_kernels(
-                mod,
-                exec_cwd=proj_dir,
-                use_lake=use_lake,
-                exec_env=exec_env,
-                allowlist=ALLOWED_LEAN_AXIOMS,
-            )
+        with span("vault_5kernel", module=mod, paranoid=paranoid) as vk_sp:
+            def _run_primary_leanchecker() -> tuple[int, str | None]:
+                t_chk = time.perf_counter_ns()
+                r_chk = subprocess.run(
+                    chk_cmd,
+                    cwd=proj_dir,
+                    env=exec_env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                ms_chk = int((time.perf_counter_ns() - t_chk) // 1_000_000)
+                if r_chk.returncode != 0:
+                    return (
+                        ms_chk,
+                        f"`leanchecker --fresh {mod}` failed (rc={r_chk.returncode}):\n{r_chk.stdout}\n{r_chk.stderr}",
+                    )
+                return ms_chk, None
+
+            if paranoid:
+                with ThreadPoolExecutor(max_workers=2) as vault_pool:
+                    fut_chk = vault_pool.submit(_run_primary_leanchecker)
+                    fut_par = vault_pool.submit(
+                        _run_paranoid_external_kernels,
+                        mod,
+                        exec_cwd=proj_dir,
+                        use_lake=use_lake,
+                        exec_env=exec_env,
+                        allowlist=ALLOWED_LEAN_AXIOMS,
+                    )
+                    chk_ms, chk_err = fut_chk.result()
+                    paranoid_accepted, paranoid_timings = fut_par.result()
+                if chk_err is not None:
+                    raise RuntimeError(chk_err)
+            else:
+                chk_ms, chk_err = _run_primary_leanchecker()
+                if chk_err is not None:
+                    raise RuntimeError(chk_err)
+
+            per_kernel_ms: dict[str, int] = {"leanchecker": chk_ms}
+            for k_raw, v_ms in paranoid_timings.items():
+                k_clean = k_raw.removesuffix("_ms")
+                per_kernel_ms[k_clean] = int(v_ms)
+            vk_sp["kernels_passed"] = 1 + len(paranoid_accepted)
+            vk_sp["per_kernel_ms"] = per_kernel_ms
 
         elapsed_ms = int((time.perf_counter_ns() - t0) // 1_000_000)
         return {
@@ -2375,7 +2871,9 @@ def verify_lean_cert_code(
             "build_mode": "lake" if use_lake else "standalone_olean",
             "theorems_verified": list(theorems),
             "axioms_used": sorted(axioms_found),
+            "heartbeats": heartbeats,
             "leanchecker_fresh_ok": True,
+            "leanchecker_ms": chk_ms,
             "paranoid": paranoid,
             "paranoid_kernels_accepted": paranoid_accepted,
             "paranoid_timings_ms": paranoid_timings,

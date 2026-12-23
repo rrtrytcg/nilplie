@@ -13,7 +13,9 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
+import sys
 from pathlib import Path
 
 from nilplie.certificates import (
@@ -21,6 +23,7 @@ from nilplie.certificates import (
     emit_hypergraph_cert_standalone,
     generate_phase3_showcase_project,
 )
+from nilplie.env_tools import discover_all_tools
 from nilplie.families import SUPPORTED_FAMILIES
 from nilplie.sniper import snipe_conjecture, snipe_family
 
@@ -89,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="With --family, emit a standalone REFUTATION_BUNDLE/ (witness.json, reproduce_standalone.py, .lean, VERIFY.log).",
     )
-    claim_grp = snipe_p.add_mutually_exclusive_group(required=True)
+    claim_grp = snipe_p.add_mutually_exclusive_group(required=False)
     claim_grp.add_argument(
         "--claim",
         type=str,
@@ -104,6 +107,12 @@ def main(argv: list[str] | None = None) -> int:
         "--expr",
         type=str,
         help='Safe integer/boolean graph predicate expression (e.g. "dim_QCent == dim_Comm").',
+    )
+    snipe_p.add_argument(
+        "--batch",
+        type=str,
+        default=None,
+        help="Warm-worker batch mode: read JSONL conjecture requests from FILE or `-` (stdin) and stream JSONL results.",
     )
     snipe_p.add_argument("--min-n", type=int, default=2, help="Minimum vertex count (default: 2).")
     snipe_p.add_argument("--max-n", type=int, default=5, help="Maximum vertex count (default: 5).")
@@ -139,6 +148,13 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional persistent Lake project directory for --verify-lean.",
     )
+
+    # --- Subcommand 3: doctor (external tool & sandbox discovery) ---
+    sub.add_parser("doctor", help="Inspect Lean toolchain, 5-kernel binaries, CaDiCaL, and WSL2 sandbox status.")
+
+    # --- Subcommand 4: bench (stratified velocity benchmark suite) ---
+    bench_p = sub.add_parser("bench", help="Run stratified T0/T1 velocity benchmarks or diff JSONL baselines.")
+    bench_p.add_argument("bench_args", nargs=argparse.REMAINDER, help="Arguments forwarded to scripts/run_bench.py.")
 
     args = parser.parse_args(argv)
 
@@ -179,6 +195,63 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.cmd == "snipe":
+        if args.batch is not None:
+            with contextlib.ExitStack() as stack:
+                stream = (
+                    sys.stdin
+                    if args.batch == "-"
+                    else stack.enter_context(Path(args.batch).open("r", encoding="utf-8"))
+                )
+                for raw_line in stream:
+                    line = raw_line.strip()
+                    if not line:
+                        continue
+                    req = json.loads(line)
+                    if req.get("family") is not None:
+                        res = snipe_family(
+                            str(req["family"]),
+                            str(req["claim"]),
+                            min_n=int(req.get("min_n", args.min_n)),
+                            max_n=int(req.get("max_n", args.max_n)),
+                            arities=list(req.get("arities", _parse_int_list(args.arities))),
+                            primes=list(req.get("primes", _parse_int_list(args.primes))),
+                            all_arities=bool(req.get("all_arities", args.all_arities)),
+                            module_name=req.get("module_name"),
+                            out_lean=Path(req["out"]) if req.get("out") else None,
+                            bundle_dir=Path(req["bundle_dir"]) if req.get("bundle_dir") else None,
+                            verify_lean=bool(req.get("verify_lean", args.verify_lean)),
+                            verify_dir=Path(req["verify_dir"]) if req.get("verify_dir") else None,
+                            paranoid=bool(req.get("paranoid", args.paranoid)),
+                        )
+                    else:
+                        req_expr = req.get("expr")
+                        req_claim = "custom" if req_expr is not None else str(req["claim"])
+                        res = snipe_conjecture(
+                            req_claim,
+                            domain=str(req.get("domain", args.domain)),
+                            expr=req_expr,
+                            min_n=int(req.get("min_n", args.min_n)),
+                            max_n=int(req.get("max_n", args.max_n)),
+                            max_edges=req.get("max_edges", args.max_edges),
+                            primes=list(req.get("primes", _parse_int_list(args.primes))),
+                            algebra_files=[Path(p) for p in req.get("algebra_files", [])],
+                            module_name=req.get("module_name"),
+                            out_lean=Path(req["out"]) if req.get("out") else None,
+                            verify_lean=bool(req.get("verify_lean", args.verify_lean)),
+                            verify_dir=Path(req["verify_dir"]) if req.get("verify_dir") else None,
+                            paranoid=bool(req.get("paranoid", args.paranoid)),
+                        )
+                    summary = {k: v for k, v in res.items() if k != "lean_code"}
+                    if "lean_code" in res:
+                        summary["lean_code_bytes"] = len(res["lean_code"].encode("utf-8"))
+                    if "id" in req:
+                        summary["id"] = req["id"]
+                    print(json.dumps(summary), flush=True)
+            return 0
+
+        if args.claim is None and args.expr is None:
+            parser.error("one of --claim, --expr, or --batch is required for `nilplie snipe`.")
+
         if args.family is not None:
             if args.expr is not None:
                 parser.error("--expr cannot be combined with --family; pass --claim instead.")
@@ -220,6 +293,21 @@ def main(argv: list[str] | None = None) -> int:
             summary["lean_code_bytes"] = len(res["lean_code"].encode("utf-8"))
         print(json.dumps(summary, indent=2))
         return 0
+
+    if args.cmd == "doctor":
+        print(json.dumps(discover_all_tools().to_dict(), indent=2))
+        return 0
+
+    if args.cmd == "bench":
+        import importlib.util
+
+        bench_script = Path(__file__).resolve().parents[2] / "scripts" / "run_bench.py"
+        spec = importlib.util.spec_from_file_location("nilplie_run_bench", bench_script)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Unable to load benchmark harness at {bench_script}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return int(mod.main(args.bench_args))
 
     return 1
 

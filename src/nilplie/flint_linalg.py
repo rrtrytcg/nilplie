@@ -8,6 +8,8 @@ from collections.abc import Sequence
 
 import flint
 
+from nilplie.telemetry import span
+
 
 def _is_prime(n: int) -> bool:
     if n < 2:
@@ -103,7 +105,8 @@ def snf_invariants(mat: flint.fmpz_mat | Sequence[Sequence[int]]) -> list[int]:
     r, c = M.nrows(), M.ncols()
     if r == 0 or c == 0:
         return []
-    S = M.snf()
+    with span("flint_snf", rows=r, cols=c, mode="dense"):
+        S = M.snf()
     m = min(r, c)
     invs: list[int] = []
     for i in range(m):
@@ -136,66 +139,70 @@ def snf_invariants_sparse(
             for c in clean:
                 cols[c].add(r)
 
-    unit_count = 0
-    for limit in (0, 2, 6, max_markowitz):
-        progress = True
-        while progress:
-            progress = False
-            for r in sorted(rows.keys(), key=lambda idx: len(rows[idx])):
-                rd = rows.get(r)
-                if not rd:
-                    continue
-                rlen = len(rd)
-                best_c: int | None = None
-                best_cost = limit + 1
-                for c, v in rd.items():
-                    if v in (1, -1):
-                        cost = (rlen - 1) * (len(cols[c]) - 1)
-                        if cost < best_cost:
-                            best_cost = cost
-                            best_c = c
-                            if cost == 0:
-                                break
-                if best_c is None:
-                    continue
-                piv = rd[best_c]
-                col_rows = [rr for rr in cols[best_c] if rr != r]
-                row_cols = [(cc, vv) for cc, vv in rd.items() if cc != best_c]
-                if col_rows and row_cols:
-                    max_r = max(abs(vv) for _, vv in row_cols)
-                    max_c = max(abs(rows[rr][best_c]) for rr in col_rows)
-                    if max_r * max_c > max_abs:
+    init_nnz = sum(len(rd) for rd in rows.values())
+    with span("flint_snf", rows=len(sparse_rows), nnz=init_nnz, mode="sparse_markowitz") as sp:
+        unit_count = 0
+        for limit in (0, 2, 6, max_markowitz):
+            progress = True
+            while progress:
+                progress = False
+                for r in sorted(rows.keys(), key=lambda idx: len(rows[idx])):
+                    rd = rows.get(r)
+                    if not rd:
                         continue
-                del rows[r]
-                for cc in list(rd.keys()):
-                    cols[cc].discard(r)
-                for rr in col_rows:
-                    rrd = rows[rr]
-                    fac = rrd.pop(best_c) * piv
-                    cols[best_c].discard(rr)
-                    for cc, vv in row_cols:
-                        nv = rrd.get(cc, 0) - fac * vv
-                        if nv:
-                            rrd[cc] = nv
-                            cols[cc].add(rr)
-                        elif cc in rrd:
-                            del rrd[cc]
-                            cols[cc].discard(rr)
-                    if not rrd:
-                        del rows[rr]
-                unit_count += 1
-                progress = True
+                    rlen = len(rd)
+                    best_c: int | None = None
+                    best_cost = limit + 1
+                    for c, v in rd.items():
+                        if v in (1, -1):
+                            cost = (rlen - 1) * (len(cols[c]) - 1)
+                            if cost < best_cost:
+                                best_cost = cost
+                                best_c = c
+                                if cost == 0:
+                                    break
+                    if best_c is None:
+                        continue
+                    piv = rd[best_c]
+                    col_rows = [rr for rr in cols[best_c] if rr != r]
+                    row_cols = [(cc, vv) for cc, vv in rd.items() if cc != best_c]
+                    if col_rows and row_cols:
+                        max_r = max(abs(vv) for _, vv in row_cols)
+                        max_c = max(abs(rows[rr][best_c]) for rr in col_rows)
+                        if max_r * max_c > max_abs:
+                            continue
+                    del rows[r]
+                    for cc in list(rd.keys()):
+                        cols[cc].discard(r)
+                    for rr in col_rows:
+                        rrd = rows[rr]
+                        fac = rrd.pop(best_c) * piv
+                        cols[best_c].discard(rr)
+                        for cc, vv in row_cols:
+                            nv = rrd.get(cc, 0) - fac * vv
+                            if nv:
+                                rrd[cc] = nv
+                                cols[cc].add(rr)
+                            elif cc in rrd:
+                                del rrd[cc]
+                                cols[cc].discard(rr)
+                        if not rrd:
+                            del rows[rr]
+                    unit_count += 1
+                    progress = True
 
-    if not rows:
-        return [1] * unit_count
-    rem_rows = sorted(rows.keys())
-    rem_cols = sorted({c for rd in rows.values() for c in rd})
-    c_map = {c: j for j, c in enumerate(rem_cols)}
-    core = flint.fmpz_mat(len(rem_rows), len(rem_cols))
-    for i, r in enumerate(rem_rows):
-        for c, v in rows[r].items():
-            core[i, c_map[c]] = v
-    return [1] * unit_count + snf_invariants(core)
+        sp["unit_pivots"] = unit_count
+        sp["core_rows"] = len(rows)
+        if not rows:
+            return [1] * unit_count
+        rem_rows = sorted(rows.keys())
+        rem_cols = sorted({c for rd in rows.values() for c in rd})
+        c_map = {c: j for j, c in enumerate(rem_cols)}
+        core = flint.fmpz_mat(len(rem_rows), len(rem_cols))
+        for i, r in enumerate(rem_rows):
+            for c, v in rows[r].items():
+                core[i, c_map[c]] = v
+        return [1] * unit_count + snf_invariants(core)
 
 
 def hnf_matrix(mat: flint.fmpz_mat | Sequence[Sequence[int]]) -> list[list[int]]:

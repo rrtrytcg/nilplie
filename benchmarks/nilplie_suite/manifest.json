@@ -1,0 +1,125 @@
+{
+  "schema_version": "1.0",
+  "cases": [
+    {
+      "case_id": "T0_graph_small_ops",
+      "tier": "T0",
+      "seed": 20261223,
+      "runner": "python_builtin",
+      "builtin_case": "graph_small_ops",
+      "expected_verdict": "PROVED",
+      "timeout_ms": 5000,
+      "tags": ["graph", "bider", "der", "micro"]
+    },
+    {
+      "case_id": "T0_snipe_k2_qcent_f2",
+      "tier": "T0",
+      "seed": 20261223,
+      "runner": "cli",
+      "command": ["nilplie", "snipe", "--domain", "graphs", "--claim", "qcent_eq_comm", "--min-n", "2", "--max-n", "3", "--primes", "2"],
+      "expected_verdict": "REFUTED",
+      "timeout_ms": 5000,
+      "tags": ["char2", "qcent", "snipe", "micro"]
+    },
+    {
+      "case_id": "T0_fof_sentinels",
+      "tier": "T0",
+      "seed": 20261223,
+      "runner": "python_builtin",
+      "builtin_case": "fof_sentinels",
+      "expected_verdict": "SPEC_DRIFT",
+      "timeout_ms": 10000,
+      "tags": ["fact_or_fiction", "sentinels", "spec_drift"]
+    },
+    {
+      "case_id": "T1_petersen_cohomology",
+      "tier": "T1",
+      "seed": 20261223,
+      "runner": "python_builtin",
+      "builtin_case": "petersen_cohomology",
+      "expected_verdict": "PROVED",
+      "timeout_ms": 15000,
+      "tags": ["petersen", "cohomology", "flint_snf", "dim25"]
+    },
+    {
+      "case_id": "T1_snipe_h2_neg2_torsion",
+      "tier": "T1",
+      "seed": 20261223,
+      "runner": "cli",
+      "command": ["nilplie", "snipe", "--domain", "graphs", "--claim", "h2_ce_wneg2_torsion_free", "--min-n", "3", "--max-n", "4", "--primes", "3"],
+      "expected_verdict": "REFUTED",
+      "timeout_ms": 15000,
+      "tags": ["char3", "flint_snf", "ce_cohom", "snipe"]
+    },
+    {
+      "case_id": "T1_snipe_k3_2v2_cut",
+      "tier": "T1",
+      "seed": 20261223,
+      "runner": "cli",
+      "command": ["nilplie", "snipe", "--domain", "hypergraphs", "--claim", "k3_1v3_implies_2v2_trivial", "--min-n", "5", "--max-n", "5"],
+      "expected_verdict": "REFUTED",
+      "timeout_ms": 15000,
+      "tags": ["hypergraph", "k3", "flint_snf", "snipe"]
+    },
+    {
+      "case_id": "T1_snipe_algebras_h2_unobstructed",
+      "tier": "T1",
+      "seed": 20261223,
+      "runner": "cli",
+      "command": ["nilplie", "snipe", "--domain", "algebras", "--claim", "all_h2_unobstructed", "--primes", "0,2,3"],
+      "expected_verdict": "REFUTED",
+      "timeout_ms": 15000,
+      "tags": ["gerstenhaber", "deformation", "flint_snf", "snipe"]
+    },
+    {
+      "case_id": "T1_cadical_order3_slice_rank",
+      "tier": "T1",
+      "seed": 20261223,
+      "runner": "python_builtin",
+      "builtin_case": "cadical_order3_slice_rank",
+      "expected_verdict": "PROVED",
+      "timeout_ms": 15000,
+      "tags": ["cadical", "sat", "char2", "slice_rank"]
+    },
+    {
+      "case_id": "T2_k2_qcent_f2_5kernel",
+      "tier": "T2",
+      "seed": 20261223,
+      "runner": "cli",
+      "command": ["nilplie", "snipe", "--domain", "graphs", "--claim", "qcent_eq_comm", "--min-n", "2", "--max-n", "2", "--primes", "2", "--verify-lean", "--paranoid"],
+      "expected_verdict": "REFUTED",
+      "timeout_ms": 180000,
+      "tags": ["e2e", "char2", "lean_cert", "5kernel"]
+    },
+    {
+      "case_id": "T2_h2_neg2_torsion_5kernel",
+      "tier": "T2",
+      "seed": 20261223,
+      "runner": "cli",
+      "command": ["nilplie", "snipe", "--domain", "graphs", "--claim", "h2_ce_wneg2_torsion_free", "--min-n", "3", "--max-n", "4", "--primes", "3", "--verify-lean", "--paranoid"],
+      "expected_verdict": "REFUTED",
+      "timeout_ms": 180000,
+      "tags": ["e2e", "char3", "flint_snf", "lean_cert", "5kernel"]
+    },
+    {
+      "case_id": "T3_scale_dim36_k8_nilpotent_snf",
+      "tier": "T3",
+      "seed": 20261223,
+      "runner": "python_builtin",
+      "builtin_case": "scale_dim36_k8_nilpotent",
+      "expected_verdict": "PROVED",
+      "timeout_ms": 300000,
+      "tags": ["scale", "dim36", "flint_snf", "nightly"]
+    },
+    {
+      "case_id": "T3_scale_k3_hypergraph_n6_flattenings",
+      "tier": "T3",
+      "seed": 20261223,
+      "runner": "python_builtin",
+      "builtin_case": "scale_k3_hypergraph_n6_flattenings",
+      "expected_verdict": "PROVED",
+      "timeout_ms": 300000,
+      "tags": ["scale", "hypergraph", "flint_snf", "2v2_cut", "nightly"]
+    }
+  ]
+}

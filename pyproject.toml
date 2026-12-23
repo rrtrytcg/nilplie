@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nilplie"
-version = "0.5.1"
+version = "0.6.0"
 description = "Exact-arithmetic integral structure tensor core (python-flint), universal Lie/Leibniz/super/k-Lie deformation & SNF engine, and Necropotence -> zero-dep Lean 4 auto-refutation compiler."
 readme = "README.md"
 license = { text = "MIT" }

@@ -78,7 +78,7 @@ HAS_CADICAL = discover_cadical_binary() is not None
 
 
 def test_version_and_strict_zero_float_ast_audit() -> None:
-    assert __version__ == "0.5.1"
+    assert __version__ == "0.6.0"
     src_root = Path(__file__).resolve().parents[1] / "src" / "nilplie"
     forbidden_modules = {"numpy", "scipy", "mpmath"}
     py_files = sorted(src_root.rglob("*.py"))

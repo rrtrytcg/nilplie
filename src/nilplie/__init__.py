@@ -189,6 +189,7 @@ from nilplie.partition_rank import (
     classify_k3_twist_tier,
     discover_cadical_binary,
     exact_analytic_rank_data_mod_p,
+    exact_crossing_prank_f2_sat,
     exact_order3_slice_rank_f2_sat,
     exact_order4_partition_rank_f2_sat,
     four_partite_contraction_profile_mod_p,
@@ -222,7 +223,7 @@ from nilplie.structure import (
 )
 from nilplie.tensor import IntegralStructureTensor
 
-__version__ = "0.5.1"
+__version__ = "0.6.0"
 
 __all__ = [
     "ALLOWED_LEAN_AXIOMS",
@@ -304,6 +305,7 @@ __all__ = [
     "eval_safe_predicate",
     "evaluate_family_claim",
     "exact_analytic_rank_data_mod_p",
+    "exact_crossing_prank_f2_sat",
     "exact_order3_slice_rank_f2_sat",
     "exact_order4_partition_rank_f2_sat",
     "export_key_counterexamples_bundle",
