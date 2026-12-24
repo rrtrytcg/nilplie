@@ -154,6 +154,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Opt-in isolated slean bin directory for `lean` and `leanexport` ONLY (all 5 seal kernels remain pinned to stock Lean).",
     )
+    snipe_p.add_argument(
+        "--backend",
+        choices=("flint", "blood"),
+        default="flint",
+        help="Screener backend for `nilplie snipe` (default: flint; `blood` uses zero-TCB screening + FLINT re-verification).",
+    )
 
     # --- Subcommand 3: doctor (external tool & sandbox discovery) ---
     sub.add_parser("doctor", help="Inspect Lean toolchain, 5-kernel binaries, CaDiCaL, and WSL2 sandbox status.")
@@ -161,6 +167,63 @@ def main(argv: list[str] | None = None) -> int:
     # --- Subcommand 4: bench (stratified velocity benchmark suite) ---
     bench_p = sub.add_parser("bench", help="Run stratified T0/T1 velocity benchmarks or diff JSONL baselines.")
     bench_p.add_argument("bench_args", nargs=argparse.REMAINDER, help="Arguments forwarded to scripts/run_bench.py.")
+
+    # --- Subcommand 5: audit-supply-chain (CVE-2026-72844 & static Lean escape scanner) ---
+    sc_p = sub.add_parser(
+        "audit-supply-chain",
+        help="Audit a Lean repo/directory for CVE-2026-72844 toolchain floor and escape/metaprogram tokens.",
+    )
+    sc_p.add_argument("repo_dir", type=Path, help="Repository or directory to scan.")
+    sc_p.add_argument("--mode", choices=("production", "untrusted_intake"), default="untrusted_intake")
+    sc_p.add_argument("--json", dest="as_json", action="store_true", help="Print JSON report.")
+
+    # --- Subcommand 6: export-palomar (formalization.yaml v0.4 & Challenge/Solution bundle) ---
+    pal_p = sub.add_parser(
+        "export-palomar",
+        help="Export a TSMD v1.5 claim or standalone cert into a Palomar v0.4 bundle.",
+    )
+    pal_p.add_argument("palomar_args", nargs=argparse.REMAINDER, help="Arguments forwarded to nilplie.palomar_export.")
+
+    # --- Subcommand 7: certify-sat (zero-dep, choice-free RUP Lean 4 UNSAT certs) ---
+    sat_p = sub.add_parser(
+        "certify-sat",
+        help="Emit zero-dep, choice-free RUP-only Lean 4.36.0 UNSAT certificates.",
+    )
+    sat_src = sat_p.add_mutually_exclusive_group(required=True)
+    sat_src.add_argument("--order3-i3", action="store_true", help="Certify I_3^(3) order-3 slice rank >= 3.")
+    sat_src.add_argument("--crossing", nargs=3, type=int, metavar=("N", "R", "S"), help="Certify S_n (r, s) UNSAT.")
+    sat_src.add_argument("--cnf", type=Path, help="Path to DIMACS CNF file (pair with --lrat).")
+    sat_p.add_argument("--lrat", type=Path, default=None, help="Path to ASCII RUP-only LRAT proof file.")
+    sat_p.add_argument(
+        "--symmetry",
+        choices=("lex", "none", "rref", "full"),
+        default="lex",
+        help="Symmetry-breaking mode for --crossing (default: lex).",
+    )
+    sat_p.add_argument("--out", type=Path, default=None, help="Output standalone .lean file path.")
+    sat_p.add_argument("--module-name", type=str, default=None, help="Lean namespace / module name.")
+    sat_p.add_argument("--verify-lean", action="store_true", help="Compile & check with standalone lean -o.")
+    sat_p.add_argument("--paranoid", action="store_true", help="Run 5-kernel parallel replay when verifying.")
+
+    # --- Subcommand 8: certify-poly (zero-axiom Hilbert Nullstellensatz & ideal membership certs) ---
+    poly_p = sub.add_parser(
+        "certify-poly",
+        help="Emit zero-axiom, 5/5-paranoid-kernel Lean 4.36.0 Hilbert Nullstellensatz / ideal membership certs.",
+    )
+    poly_src = poly_p.add_mutually_exclusive_group(required=True)
+    poly_src.add_argument("--system", type=Path, help="Path to JSON system file with vars, polys, optional target/prime.")
+    poly_src.add_argument(
+        "--preset",
+        choices=("circle_line_disjoint", "mod2_only_inconsistent", "mod3_only_inconsistent", "deformation_sq_obstruction"),
+        help="Built-in preset polynomial system.",
+    )
+    poly_p.add_argument("--target", type=str, default=None, help="Target polynomial expression (switches to ideal membership).")
+    poly_p.add_argument("--prime", type=int, default=None, help="Characteristic 0 (ZZ) or prime p >= 2.")
+    poly_p.add_argument("--max-deg", type=int, default=6, help="Maximum Macaulay total degree (default: 6).")
+    poly_p.add_argument("--out", type=Path, default=None, help="Output standalone .lean file path.")
+    poly_p.add_argument("--module-name", type=str, default=None, help="Lean namespace / module name.")
+    poly_p.add_argument("--verify-lean", action="store_true", help="Compile & check with standalone lean -o.")
+    poly_p.add_argument("--paranoid", action="store_true", help="Run 5-kernel parallel replay when verifying.")
 
     args = parser.parse_args(argv)
 
@@ -250,6 +313,7 @@ def main(argv: list[str] | None = None) -> int:
                             verify_lean=bool(req.get("verify_lean", args.verify_lean)),
                             verify_dir=Path(req["verify_dir"]) if req.get("verify_dir") else None,
                             paranoid=bool(req.get("paranoid", args.paranoid)),
+                            backend=str(req.get("backend", args.backend)),
                         )
                     summary = {k: v for k, v in res.items() if k != "lean_code"}
                     if "lean_code" in res:
@@ -296,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
                 verify_lean=args.verify_lean,
                 verify_dir=args.verify_dir,
                 paranoid=args.paranoid,
+                backend=args.backend,
             )
         # Strip raw lean_code from JSON stdout so terminal output stays readable
         summary = {k: v for k, v in res.items() if k != "lean_code"}
@@ -318,6 +383,155 @@ def main(argv: list[str] | None = None) -> int:
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         return int(mod.main(args.bench_args))
+
+    if args.cmd == "audit-supply-chain":
+        from nilplie.supply_chain_guard import audit_directory_supply_chain
+
+        report = audit_directory_supply_chain(args.repo_dir, mode=args.mode)
+        if args.as_json:
+            print(json.dumps(report.to_dict(), indent=2))
+        else:
+            status = "PASS" if report.ok else "FAIL"
+            total = len(report.hard_blocks) + len(report.metaprogram_flags) + len(report.symlink_violations)
+            print(
+                f"SUPPLY-CHAIN {status}: {args.repo_dir} "
+                f"({total} finding(s): hard_blocks={len(report.hard_blocks)}, "
+                f"metaprograms={len(report.metaprogram_flags)}, symlinks={len(report.symlink_violations)})"
+            )
+            for reason in report.reasons:
+                print(f"  - {reason}")
+        return 0 if report.ok else 1
+
+    if args.cmd == "export-palomar":
+        from nilplie.palomar_export import main as palomar_main
+
+        return int(palomar_main(args.palomar_args))
+
+    if args.cmd == "certify-sat":
+        from nilplie.certificates import verify_lean_cert_code
+        from nilplie.sat_cert import (
+            certify_crossing_prank_slice_lean,
+            certify_order3_slice_rank_lb_lean,
+            emit_sat_unsat_lean_cert,
+            parse_dimacs_cnf,
+            parse_lrat_ascii,
+            trim_and_renumber_rup_lrat,
+            verify_rup_lrat_independent,
+        )
+
+        if args.order3_i3:
+            i3 = [[[1 if (i == j == k) else 0 for k in range(3)] for j in range(3)] for i in range(3)]
+            res = certify_order3_slice_rank_lb_lean(
+                i3, 2, module_name=args.module_name or "SatUNSAT_I3_r2", standalone=True
+            )
+        elif args.crossing is not None:
+            n_v, r_v, s_v = args.crossing
+            res = certify_crossing_prank_slice_lean(
+                n_v, r_v, s_v, symmetry_breaking=args.symmetry, module_name=args.module_name, standalone=True
+            )
+        else:
+            if args.lrat is None:
+                parser.error("--lrat is required when using --cnf.")
+            _, clauses = parse_dimacs_cnf(args.cnf.read_text(encoding="utf-8"))
+            steps = parse_lrat_ascii(args.lrat.read_text(encoding="utf-8"), allow_rat=False)
+            trimmed = trim_and_renumber_rup_lrat(clauses, steps)
+            indep = verify_rup_lrat_independent(trimmed.clauses, trimmed.actions)
+            if not indep["valid"]:
+                raise RuntimeError(f"Independent RUP check failed: {indep}")
+            mod_name = args.module_name or (args.out.stem if args.out else "SatUNSATCert")
+            code, thms = emit_sat_unsat_lean_cert(trimmed, module_name=mod_name, standalone=True)
+            res = {
+                "module_name": mod_name,
+                "theorems": thms,
+                "lean_code": code,
+                "stats": trimmed.stats,
+                "independent_check": indep,
+            }
+
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(str(res["lean_code"]), encoding="utf-8", newline="\n")
+        lean_ver = None
+        if args.verify_lean:
+            lean_ver = verify_lean_cert_code(
+                str(res["lean_code"]),
+                list(res["theorems"]),
+                module_name=str(res["module_name"]),
+                paranoid=args.paranoid,
+            )
+        summary = {k: v for k, v in res.items() if k != "lean_code"}
+        summary["lean_code_bytes"] = len(str(res["lean_code"]).encode("utf-8"))
+        summary["out"] = str(args.out) if args.out is not None else None
+        summary["lean_verification"] = lean_ver
+        print(json.dumps(summary, indent=2))
+        return 0
+
+    if args.cmd == "certify-poly":
+        from nilplie.certificates import verify_lean_cert_code
+        from nilplie.nullstellensatz import (
+            emit_ideal_membership_lean_cert,
+            emit_nullstellensatz_lean_cert,
+            find_ideal_membership_cert,
+            find_nullstellensatz_cert,
+            get_preset_system,
+            parse_poly_expr,
+            verify_nullstellensatz_independent,
+        )
+
+        if args.preset is not None:
+            spec = get_preset_system(args.preset)
+            default_mod = f"Nullstellensatz_{args.preset}"
+        else:
+            spec = json.loads(args.system.read_text(encoding="utf-8"))
+            default_mod = args.system.stem
+
+        var_map: dict[str, int] = {str(k): int(v) for k, v in spec["vars"].items()}
+        num_vars = max(var_map.values())
+        poly_strs: list[str] = [str(s) for s in spec["polys"]]
+        polys = [parse_poly_expr(s, var_map) for s in poly_strs]
+        prime = int(args.prime if args.prime is not None else spec.get("prime", 0))
+        target_str = args.target if args.target is not None else spec.get("target")
+        mod_name = args.module_name or (args.out.stem if args.out else default_mod)
+
+        if target_str is not None:
+            target_poly = parse_poly_expr(str(target_str), var_map)
+            cert_im = find_ideal_membership_cert(
+                target_poly, polys, num_vars=num_vars, max_deg=args.max_deg, p=prime
+            )
+            if cert_im is None:
+                raise RuntimeError(f"No ideal membership certificate found up to degree {args.max_deg}.")
+            indep = verify_nullstellensatz_independent(cert_im)
+            code, thms = emit_ideal_membership_lean_cert(cert_im, module_name=mod_name, standalone=True)
+            cert_meta = {"mode": "ideal_membership", "degree": cert_im.degree, "prime": prime, "scale_c": cert_im.scale_c}
+        else:
+            cert_ns = find_nullstellensatz_cert(
+                polys, num_vars=num_vars, max_deg=args.max_deg, p=prime
+            )
+            if cert_ns is None:
+                raise RuntimeError(f"No Nullstellensatz certificate found up to degree {args.max_deg}.")
+            indep = verify_nullstellensatz_independent(cert_ns)
+            code, thms = emit_nullstellensatz_lean_cert(cert_ns, module_name=mod_name, standalone=True)
+            cert_meta = {"mode": "nullstellensatz", "degree": cert_ns.degree, "prime": prime, "scale_c": cert_ns.scale_c}
+
+        if args.out is not None:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(code, encoding="utf-8", newline="\n")
+        lean_ver = None
+        if args.verify_lean:
+            lean_ver = verify_lean_cert_code(
+                code, thms, module_name=mod_name, paranoid=args.paranoid
+            )
+        summary = {
+            "module_name": mod_name,
+            "theorems": thms,
+            **cert_meta,
+            "independent_check": indep,
+            "lean_code_bytes": len(code.encode("utf-8")),
+            "out": str(args.out) if args.out is not None else None,
+            "lean_verification": lean_ver,
+        }
+        print(json.dumps(summary, indent=2))
+        return 0
 
     return 1
 

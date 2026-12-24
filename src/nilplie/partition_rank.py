@@ -989,6 +989,110 @@ def exact_crossing_prank_f2_sat(
     return out
 
 
+def _lrat_has_negative_hint(proof_path: Path) -> bool:
+    """Return True if an ASCII LRAT file contains any negative hint ID (RAT step)."""
+    with proof_path.open("r", encoding="utf-8", errors="replace") as fh:
+        for raw in fh:
+            toks = raw.split()
+            if len(toks) < 2 or toks[1] == "d":
+                continue
+            # Format: <id> <lits...> 0 <hints...> 0
+            try:
+                sep = toks.index("0", 1)
+            except ValueError:
+                continue
+            for htok in toks[sep + 1 :]:
+                if htok == "0":
+                    break
+                if htok.startswith("-"):
+                    return True
+    return False
+
+
+def build_crossing_prank_cnf(
+    n: int,
+    r: int,
+    s: int,
+    *,
+    symmetry_breaking: str = "full",
+) -> tuple[int, list[tuple[int, ...]]]:
+    """Build the exact DIMACS CNF `(num_vars, clauses)` for Naslund's crossing tensor `S_n`."""
+    cnf = _CNFBuilder()
+    a = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(r)]
+    b = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(r)]
+    c = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(s)]
+    d = [[[cnf.new_var() for _ in range(n)] for _ in range(n)] for _ in range(s)]
+
+    for x1 in range(n):
+        for x2 in range(n):
+            for x3 in range(n):
+                for x4 in range(n):
+                    tgt = 1 if (x1 == x4 and x2 == x3) else 0
+                    terms = [cnf.add_and(a[i][x1][x2], b[i][x3][x4]) for i in range(r)]
+                    terms += [cnf.add_and(c[j][x1][x3], d[j][x2][x4]) for j in range(s)]
+                    cnf.add_xor_eq(terms, tgt)
+
+    a_rows = [[a[i][x1][x2] for x1 in range(n) for x2 in range(n)] for i in range(r)]
+    c_rows = [[c[j][x1][x3] for x1 in range(n) for x3 in range(n)] for j in range(s)]
+    if symmetry_breaking in ("rref", "full"):
+        cnf.add_rref_symmetry_breaking(a_rows)
+        cnf.add_rref_symmetry_breaking(c_rows)
+        if symmetry_breaking == "full":
+            if r == s and r > 0:
+                cnf.add_lex_le(a_rows[0], c_rows[0])
+            if n >= 2 and r >= 1:
+                for i in range(r):
+                    for u in range(n):
+                        cnf.add_clause(a[0][0][0], -a[i][u][u])
+                for x1 in range(n):
+                    for x2 in range(n):
+                        if (x1, x2) not in ((0, 0), (0, 1)):
+                            cnf.add_clause(a[0][0][0], a[0][0][1], -a[0][x1][x2])
+                if n >= 3:
+                    for u in range(2, n):
+                        cnf.add_clause(-a[0][0][0], a[0][1][1], -a[0][u][u])
+    elif symmetry_breaking == "lex":
+        for i in range(r - 1):
+            cnf.add_lex_le(a_rows[i], a_rows[i + 1])
+        for j in range(s - 1):
+            cnf.add_lex_le(c_rows[j], c_rows[j + 1])
+    elif symmetry_breaking != "none":
+        raise ValueError(f"Unknown symmetry_breaking mode: {symmetry_breaking!r}")
+    return cnf.num_vars, cnf.clauses
+
+
+def build_order3_slice_rank_cnf(
+    tensor_f2: Sequence[Sequence[Sequence[int]]],
+    r1: int,
+    r2: int,
+    r3: int,
+) -> tuple[int, list[tuple[int, ...]]]:
+    """Build the exact DIMACS CNF `(num_vars, clauses)` for an `(r1, r2, r3)` order-3 slice decomposition."""
+    n1 = len(tensor_f2)
+    n2 = len(tensor_f2[0]) if n1 else 0
+    n3 = len(tensor_f2[0][0]) if n2 else 0
+    cnf = _CNFBuilder()
+    u1 = [[cnf.new_var() for _ in range(n1)] for _ in range(r1)]
+    m1 = [[[cnf.new_var() for _ in range(n3)] for _ in range(n2)] for _ in range(r1)]
+    u2 = [[cnf.new_var() for _ in range(n2)] for _ in range(r2)]
+    m2 = [[[cnf.new_var() for _ in range(n3)] for _ in range(n1)] for _ in range(r2)]
+    u3 = [[cnf.new_var() for _ in range(n3)] for _ in range(r3)]
+    m3 = [[[cnf.new_var() for _ in range(n2)] for _ in range(n1)] for _ in range(r3)]
+
+    for i in range(n1):
+        for j in range(n2):
+            for k in range(n3):
+                prods: list[int] = []
+                for t in range(r1):
+                    prods.append(cnf.add_and(u1[t][i], m1[t][j][k]))
+                for t in range(r2):
+                    prods.append(cnf.add_and(u2[t][j], m2[t][i][k]))
+                for t in range(r3):
+                    prods.append(cnf.add_and(u3[t][k], m3[t][i][j]))
+                cnf.add_xor_eq(prods, int(tensor_f2[i][j][k]) & 1)
+    return cnf.num_vars, cnf.clauses
+
+
 def solve_dimacs_cnf(
     num_vars: int,
     clauses: Sequence[tuple[int, ...]],
@@ -997,11 +1101,14 @@ def solve_dimacs_cnf(
     cadical_bin: str | Path | None = None,
     proof_path: str | Path | None = None,
     proof_format: str = "lrat",
+    rup_only: bool = False,
 ) -> tuple[str, dict[int, int] | None]:
     """Solve a DIMACS CNF instance via native `cadical` (`exit 10` = SAT, `exit 20` = UNSAT).
 
     When `proof_path` is provided, CaDiCaL writes an ASCII LRAT (`proof_format="lrat"`) or
     DRAT (`proof_format="drat"`) proof artifact for independent UNSAT checking.
+    When `rup_only=True` with `proof_format="lrat"`, disables RAT-emitting inprocessing
+    (falling back once to `--plain` if a negative hint ID still appears).
     """
     binary = Path(cadical_bin) if cadical_bin is not None else discover_cadical_binary()
     if binary is None or not binary.is_file():
@@ -1015,44 +1122,67 @@ def solve_dimacs_cnf(
     with tempfile.TemporaryDirectory(prefix="nilplie_sat_") as td:
         cnf_path = Path(td) / "problem.cnf"
         cnf_path.write_text(cnf_text, encoding="ascii", newline="\n")
-        cmd = [str(binary), "-q"]
-        if proof_path is not None:
-            pp = Path(proof_path)
-            pp.parent.mkdir(parents=True, exist_ok=True)
-            fmt = proof_format.strip().lower()
-            if fmt == "lrat":
-                cmd.extend(["--lrat=true", "--binary=false", str(cnf_path), str(pp)])
-            elif fmt == "drat":
-                cmd.extend(["--binary=false", str(cnf_path), str(pp)])
-            else:
-                raise ValueError(f"Unsupported proof_format: {proof_format!r} (expected 'lrat' or 'drat').")
-        else:
-            cmd.append(str(cnf_path))
-        try:
-            res = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=timeout_sec,
-                check=False,
-            )
-        except subprocess.TimeoutExpired:
-            return "TIMEOUT", None
 
-    if res.returncode == 20:
-        return "UNSAT", None
-    if res.returncode == 10:
-        model: dict[int, int] = {}
-        for line in res.stdout.splitlines():
-            s = line.strip()
-            if s.startswith("v ") or s == "v":
-                for tok in s[1:].split():
-                    lit = int(tok)
-                    if lit == 0:
-                        continue
-                    model[abs(lit)] = 1 if lit > 0 else 0
-        return "SAT", model
-    return f"ERROR_{res.returncode}", None
+        def _invoke(extra_flags: list[str]) -> tuple[str, dict[int, int] | None]:
+            cmd = [str(binary), "-q", *extra_flags]
+            if proof_path is not None:
+                pp = Path(proof_path)
+                pp.parent.mkdir(parents=True, exist_ok=True)
+                fmt = proof_format.strip().lower()
+                if fmt == "lrat":
+                    cmd.extend(["--lrat=true", "--binary=false", str(cnf_path), str(pp)])
+                elif fmt == "drat":
+                    cmd.extend(["--binary=false", str(cnf_path), str(pp)])
+                else:
+                    raise ValueError(f"Unsupported proof_format: {proof_format!r} (expected 'lrat' or 'drat').")
+            else:
+                cmd.append(str(cnf_path))
+            try:
+                res = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout_sec,
+                    check=False,
+                )
+            except subprocess.TimeoutExpired:
+                return "TIMEOUT", None
+            if res.returncode == 20:
+                return "UNSAT", None
+            if res.returncode == 10:
+                model: dict[int, int] = {}
+                for line in res.stdout.splitlines():
+                    s = line.strip()
+                    if s.startswith("v ") or s == "v":
+                        for tok in s[1:].split():
+                            lit = int(tok)
+                            if lit == 0:
+                                continue
+                            model[abs(lit)] = 1 if lit > 0 else 0
+                return "SAT", model
+            return f"ERROR_{res.returncode}", None
+
+        if proof_path is not None and rup_only:
+            fmt = proof_format.strip().lower()
+            if fmt != "lrat":
+                raise ValueError("rup_only=True requires proof_format='lrat'.")
+            flags = [
+                "--elim=false",
+                "--block=false",
+                "--cover=false",
+                "--condition=false",
+            ]
+            status, model = _invoke(flags)
+            pp = Path(proof_path)
+            if status == "UNSAT" and pp.is_file() and _lrat_has_negative_hint(pp):
+                status, model = _invoke(["--plain"])
+                if status == "UNSAT" and pp.is_file() and _lrat_has_negative_hint(pp):
+                    raise ValueError(
+                        f"CaDiCaL emitted a RAT step (negative hint ID) even with --plain: {pp}"
+                    )
+            return status, model
+
+        return _invoke([])
 
 
 def _check_order3_slice_rank_r_f2_sat(

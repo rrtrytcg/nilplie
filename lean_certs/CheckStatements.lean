@@ -434,3 +434,74 @@ example :
     ¬ NilplieCert.Homology.IsBocksteinBr K 3 3 2 z.val ∧
     NilplieCert.Homology.IsBocksteinBr K 3 (3 + 1) 2 z.val :=
   NilplieCert.HomologyBridge.h4_27_p3_live_bockstein_r3
+
+-- 13. Zero-dep, choice-free RUP UNSAT verifier & bridge pins (NilplieCert.SatRUP).
+example (F : List (List NilplieCert.SatRUP.Lit)) (proof : List NilplieCert.SatRUP.RUPAction)
+    (h : NilplieCert.SatRUP.verifyRUPRefutation F proof = true) :
+    ∀ ρ : NilplieCert.SatRUP.Pos → Bool, NilplieCert.SatRUP.evalFormula ρ F = false :=
+  NilplieCert.SatRUP.verifyRUPRefutation_sound F proof h
+
+example (ρ : NilplieCert.SatRUP.Pos → Bool) (x y z : NilplieCert.SatRUP.Pos) :
+    (NilplieCert.SatRUP.evalClause ρ [.neg x, .neg y, .pos z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.pos x, .neg z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.pos y, .neg z] = true) ↔
+    ρ z = (ρ x && ρ y) :=
+  NilplieCert.SatRUP.tseitin_and_sound ρ x y z
+
+example (ρ : NilplieCert.SatRUP.Pos → Bool) (a b c z : NilplieCert.SatRUP.Pos) :
+    (NilplieCert.SatRUP.evalClause ρ [.pos a, .pos b, .pos c, .neg z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.pos a, .neg b, .neg c, .neg z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.neg a, .pos b, .neg c, .neg z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.neg a, .neg b, .pos c, .neg z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.neg a, .neg b, .neg c, .pos z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.neg a, .pos b, .pos c, .pos z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.pos a, .neg b, .pos c, .pos z] = true ∧
+     NilplieCert.SatRUP.evalClause ρ [.pos a, .pos b, .neg c, .pos z] = true) ↔
+    ρ z = Bool.xor (Bool.xor (ρ a) (ρ b)) (ρ c) :=
+  NilplieCert.SatRUP.tseitin_xor3_sound ρ a b c z
+
+example (P : List (List Bool) → Prop) (hinv : NilplieCert.SatRUP.AdjSwapInv P) :
+    (∃ xs, P xs) → ∃ xs, P xs ∧ NilplieCert.SatRUP.IsLexSorted xs :=
+  NilplieCert.SatRUP.exists_lex_sorted_perm P hinv
+
+-- 14. Zero-axiom, zero-Nat/Int Hilbert Nullstellensatz & ideal membership pins (NilplieCert.Nullstellensatz).
+example {α : Type} (R : NilplieCert.Nullstellensatz.CommRing α)
+    (ρ : NilplieCert.Nullstellensatz.Pos → α)
+    (c : NilplieCert.Nullstellensatz.ZInt)
+    (hs fs : List NilplieCert.Nullstellensatz.Poly)
+    (hcheck : NilplieCert.Nullstellensatz.polyBeq
+      (NilplieCert.Nullstellensatz.polyLinComb hs fs)
+      (List.cons (Prod.mk List.nil c) List.nil) = true)
+    (hc_ne : NilplieCert.Nullstellensatz.evalZInt R c ≠ R.zero) :
+    NilplieCert.Nullstellensatz.AllPolyZero R ρ fs → False :=
+  NilplieCert.Nullstellensatz.nullstellensatz_z_sound R ρ c hs fs hcheck hc_ne
+
+example {α : Type} (R : NilplieCert.Nullstellensatz.CommRing α)
+    (ρ : NilplieCert.Nullstellensatz.Pos → α)
+    (p : NilplieCert.Nullstellensatz.Pos)
+    (hs fs : List NilplieCert.Nullstellensatz.Poly)
+    (q : NilplieCert.Nullstellensatz.Poly)
+    (hchar : NilplieCert.Nullstellensatz.evalPos R p = R.zero)
+    (hone_ne : R.one ≠ R.zero)
+    (hcheck : NilplieCert.Nullstellensatz.polyBeq
+      (NilplieCert.Nullstellensatz.polyAdd
+        (NilplieCert.Nullstellensatz.polyLinComb hs fs)
+        (NilplieCert.Nullstellensatz.polyMul
+          (List.cons (Prod.mk List.nil (.pos p)) List.nil) q))
+      (List.cons (Prod.mk List.nil (.pos .xH)) List.nil) = true) :
+    NilplieCert.Nullstellensatz.AllPolyZero R ρ fs → False :=
+  NilplieCert.Nullstellensatz.nullstellensatz_mod_p_sound R ρ p hs fs q hchar hone_ne hcheck
+
+example {α : Type} (R : NilplieCert.Nullstellensatz.CommRing α)
+    (ρ : NilplieCert.Nullstellensatz.Pos → α)
+    (c : NilplieCert.Nullstellensatz.ZInt)
+    (g : NilplieCert.Nullstellensatz.Poly)
+    (hs fs : List NilplieCert.Nullstellensatz.Poly)
+    (hcheck : NilplieCert.Nullstellensatz.polyBeq
+      (NilplieCert.Nullstellensatz.polyLinComb hs fs)
+      (NilplieCert.Nullstellensatz.polyMul
+        (List.cons (Prod.mk List.nil c) List.nil) g) = true) :
+    NilplieCert.Nullstellensatz.AllPolyZero R ρ fs →
+      R.mul (NilplieCert.Nullstellensatz.evalZInt R c)
+        (NilplieCert.Nullstellensatz.evalPoly R ρ g) = R.zero :=
+  NilplieCert.Nullstellensatz.ideal_membership_sound R ρ c g hs fs hcheck

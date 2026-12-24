@@ -141,3 +141,11 @@ import NilplieCert
 #print axioms NilplieCert.HomologyBridge.h4_27_p3_live_bockstein_r3
 #print axioms NilplieCert.HomologyBridge.k3_char3_live_bockstein_r1
 #print axioms NilplieCert.HomologyBridge.k4_char3_live_bockstein_r1
+#print axioms NilplieCert.SatRUP.verifyRUPRefutation_sound
+#print axioms NilplieCert.SatRUP.tseitin_and_sound
+#print axioms NilplieCert.SatRUP.tseitin_xor2_sound
+#print axioms NilplieCert.SatRUP.tseitin_xor3_sound
+#print axioms NilplieCert.SatRUP.exists_lex_sorted_perm
+#print axioms NilplieCert.Nullstellensatz.nullstellensatz_z_sound
+#print axioms NilplieCert.Nullstellensatz.nullstellensatz_mod_p_sound
+#print axioms NilplieCert.Nullstellensatz.ideal_membership_sound

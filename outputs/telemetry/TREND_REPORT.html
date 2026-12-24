@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>nilplie bench Velocity Trend Report</title>
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, sans-serif; background: #0b1120; color: #e2e8f0; margin: 2rem auto; max-width: 1280px; padding: 0 1.5rem; }
+  h1 { color: #f8fafc; margin-bottom: 0.25rem; font-size: 1.75rem; }
+  h2 { color: #f1f5f9; margin-top: 2.2rem; font-size: 1.2rem; }
+  p.meta { color: #94a3b8; margin-top: 0; font-size: 0.9rem; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin: 1.5rem 0; }
+  .kpi { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1rem 1.15rem; }
+  .kpi .label { color: #94a3b8; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+  .kpi .val { color: #f8fafc; font-size: 1.55rem; font-weight: 700; margin-top: 0.25rem; }
+  .kpi .val.good { color: #22c55e; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; background: #1e293b; border-radius: 10px; overflow: hidden; border: 1px solid #334155; }
+  th, td { padding: 0.65rem 0.85rem; text-align: left; border-bottom: 1px solid #334155; font-size: 0.88rem; vertical-align: middle; }
+  th { background: #0f172a; color: #94a3b8; text-transform: uppercase; font-size: 0.74rem; letter-spacing: 0.05em; }
+  tr:hover td { background: #263349; }
+  code { background: #0f172a; padding: 0.15rem 0.4rem; border-radius: 4px; color: #38bdf8; font-size: 0.84rem; }
+  .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; color: #fff; font-weight: 700; font-size: 0.74rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1rem; margin-top: 0.75rem; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1rem 1.25rem; }
+  .card h3 { margin: 0 0 0.5rem 0; font-size: 0.98rem; }
+  .kstat { font-size: 1.05rem; margin-bottom: 0.25rem; }
+  .ksub { color: #94a3b8; font-size: 0.84rem; margin-bottom: 0.75rem; }
+  .good { color: #22c55e; font-weight: 600; }
+  .krow { display: grid; grid-template-columns: 155px 1fr 75px; align-items: center; gap: 0.6rem; margin: 0.35rem 0; font-size: 0.82rem; }
+  .kname { color: #cbd5e1; font-family: ui-monospace, monospace; }
+  .kbar-bg { background: #0f172a; height: 9px; border-radius: 4px; overflow: hidden; }
+  .kbar { background: linear-gradient(90deg, #38bdf8, #22c55e); height: 9px; border-radius: 4px; }
+  .kms { text-align: right; color: #e2e8f0; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <h1>nilplie bench &mdash; Velocity Trend Report</h1>
+  <p class="meta">Updated 2026-12-24 04:46 UTC &middot; Runs scanned: 1 &middot; Tracked cases: 10</p>
+  <div class="kpis">
+    <div class="kpi"><div class="label">Best T2 5-Kernel Speedup</div><div class="val good">1.0×</div></div>
+    <div class="kpi"><div class="label">Max Heartbeat Reduction</div><div class="val good">--0.0%</div></div>
+    <div class="kpi"><div class="label">Fastest Core Snipe (Warm)</div><div class="val">2.9 ms</div></div>
+    <div class="kpi"><div class="label">Telemetry Runs / Cases</div><div class="val">1 / 10</div></div>
+  </div>
+  <table>
+    <thead>
+      <tr><th>Case</th><th>Tier</th><th>Runs</th><th>First (ms)</th><th>Latest (ms)</th><th>Best (ms)</th><th>Delta</th><th>Trend</th><th>Heartbeats</th><th>Peak RSS (MB)</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>T0_fof_sentinels</code></td><td><span class='badge' style='background:#0ea5e9'>T0</span></td><td>1</td><td>21.8</td><td><b>21.8</b></td><td>21.8</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>106.8</td></tr><tr><td><code>T0_graph_small_ops</code></td><td><span class='badge' style='background:#0ea5e9'>T0</span></td><td>1</td><td>208.3</td><td><b>208.3</b></td><td>208.3</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>106.6</td></tr><tr><td><code>T0_snipe_k2_qcent_f2</code></td><td><span class='badge' style='background:#0ea5e9'>T0</span></td><td>1</td><td>38.4</td><td><b>38.4</b></td><td>38.4</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>106.7</td></tr><tr><td><code>T1_cadical_order3_slice_rank</code></td><td><span class='badge' style='background:#8b5cf6'>T1</span></td><td>1</td><td>916.8</td><td><b>916.8</b></td><td>916.8</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>126.1</td></tr><tr><td><code>T1_petersen_cohomology</code></td><td><span class='badge' style='background:#8b5cf6'>T1</span></td><td>1</td><td>101.9</td><td><b>101.9</b></td><td>101.9</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>126.1</td></tr><tr><td><code>T1_snipe_algebras_h2_unobstructed</code></td><td><span class='badge' style='background:#8b5cf6'>T1</span></td><td>1</td><td>2.9</td><td><b>2.9</b></td><td>2.9</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>126.1</td></tr><tr><td><code>T1_snipe_h2_neg2_torsion</code></td><td><span class='badge' style='background:#8b5cf6'>T1</span></td><td>1</td><td>46.6</td><td><b>46.6</b></td><td>46.6</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>126.1</td></tr><tr><td><code>T1_snipe_k3_2v2_cut</code></td><td><span class='badge' style='background:#8b5cf6'>T1</span></td><td>1</td><td>76.7</td><td><b>76.7</b></td><td>76.7</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>-</td><td>126.1</td></tr><tr><td><code>T2_h2_neg2_torsion_5kernel</code></td><td><span class='badge' style='background:#f59e0b'>T2</span></td><td>1</td><td>6,607.3</td><td><b>6,607.3</b></td><td>6,607.3</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>16,631,110,000 <span style='color:#22c55e;font-size:0.8rem'>(+0.0%)</span></td><td>155.8</td></tr><tr><td><code>T2_k2_qcent_f2_5kernel</code></td><td><span class='badge' style='background:#f59e0b'>T2</span></td><td>1</td><td>4,580.2</td><td><b>4,580.2</b></td><td>4,580.2</td><td style='color:#38bdf8;font-weight:600'>+0.0%</td><td><svg width='120' height='26' viewBox='0 0 120 26'><circle cx='60' cy='13' r='3.5' fill='#38bdf8'/></svg></td><td>5,455,720,000 <span style='color:#22c55e;font-size:0.8rem'>(+0.0%)</span></td><td>117.1</td></tr>
+    </tbody>
+  </table>
+  <h2>T2 5-Kernel Critical-Path Breakdown</h2><div class='grid'><div class='card'><h3><code>T2_h2_neg2_torsion_5kernel</code></h3><div class='kstat'>6.6s &rarr; <b>6.61s</b> <span class='good'>(1.0× faster)</span></div><div class='ksub'>Heartbeats: 16,631,110,000 &rarr; <b>16,631,110,000</b> <span style='color:#22c55e;font-size:0.8rem'>(+0.0%)</span></div><div class='kbars'><div class='krow'><span class='kname'>leanchecker_paranoid</span><div class='kbar-bg'><div class='kbar' style='width:100.0%'></div></div><span class='kms'>2,078 ms</span></div><div class='krow'><span class='kname'>leanchecker</span><div class='kbar-bg'><div class='kbar' style='width:91.6%'></div></div><span class='kms'>1,903 ms</span></div><div class='krow'><span class='kname'>con_ron</span><div class='kbar-bg'><div class='kbar' style='width:37.5%'></div></div><span class='kms'>779 ms</span></div><div class='krow'><span class='kname'>con_leche</span><div class='kbar-bg'><div class='kbar' style='width:36.6%'></div></div><span class='kms'>761 ms</span></div><div class='krow'><span class='kname'>leanexport</span><div class='kbar-bg'><div class='kbar' style='width:16.8%'></div></div><span class='kms'>350 ms</span></div><div class='krow'><span class='kname'>nanoda_bin</span><div class='kbar-bg'><div class='kbar' style='width:12.9%'></div></div><span class='kms'>268 ms</span></div></div></div><div class='card'><h3><code>T2_k2_qcent_f2_5kernel</code></h3><div class='kstat'>4.6s &rarr; <b>4.58s</b> <span class='good'>(1.0× faster)</span></div><div class='ksub'>Heartbeats: 5,455,720,000 &rarr; <b>5,455,720,000</b> <span style='color:#22c55e;font-size:0.8rem'>(+0.0%)</span></div><div class='kbars'><div class='krow'><span class='kname'>leanchecker_paranoid</span><div class='kbar-bg'><div class='kbar' style='width:100.0%'></div></div><span class='kms'>1,768 ms</span></div><div class='krow'><span class='kname'>leanchecker</span><div class='kbar-bg'><div class='kbar' style='width:99.5%'></div></div><span class='kms'>1,760 ms</span></div><div class='krow'><span class='kname'>leanexport</span><div class='kbar-bg'><div class='kbar' style='width:20.9%'></div></div><span class='kms'>369 ms</span></div><div class='krow'><span class='kname'>con_ron</span><div class='kbar-bg'><div class='kbar' style='width:18.0%'></div></div><span class='kms'>319 ms</span></div><div class='krow'><span class='kname'>con_leche</span><div class='kbar-bg'><div class='kbar' style='width:15.1%'></div></div><span class='kms'>267 ms</span></div><div class='krow'><span class='kname'>nanoda_bin</span><div class='kbar-bg'><div class='kbar' style='width:3.5%'></div></div><span class='kms'>61 ms</span></div></div></div></div>
+</body>
+</html>

@@ -10,3 +10,5 @@ import NilplieCert.RefuteK2QCentNeComm
 import NilplieCert.RefuteQ6ObsZ
 import NilplieCert.RefuteQ6ObsF2
 import NilplieCert.RefuteF23Char5H2
+import NilplieCert.SatRUP
+import NilplieCert.Nullstellensatz

@@ -122,6 +122,13 @@ def check_lean_sources() -> None:
                     f"LAYER VIOLATION: HomologyBridge.lean has unexpected imports: {bad}"
                 )
             continue
+        if p.name == "Nullstellensatz.lean":
+            bad = [imp for imp in imps if imp != "Init.Core"]
+            if bad:
+                raise AssertionError(
+                    f"LAYER VIOLATION: Nullstellensatz.lean may import only Init.Core, got {bad}"
+                )
+            continue
         bad = [imp for imp in imps if imp != "NilplieCert.Prelude"]
         if bad:
             raise AssertionError(
@@ -210,11 +217,94 @@ def check_dual_cone_emitted_lean_isolation() -> None:
     print("EMITTER LAYER PASS: standalone DualCone Lean cert has 0 imports and 0 forbidden tokens")
 
 
+def check_sat_unsat_emitted_lean_isolation() -> None:
+    """Ensure emitted standalone SatUNSATCert Lean certs have 0 imports and 0 forbidden tokens."""
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+    from nilplie.sat_cert import (
+        emit_sat_unsat_lean_cert,
+        parse_lrat_ascii,
+        trim_and_renumber_rup_lrat,
+    )
+
+    # Minimal 2-clause UNSAT formula: (x1) AND (-x1)
+    clauses = [(1,), (-1,)]
+    steps = parse_lrat_ascii("3 0 1 2 0\n")
+    trimmed = trim_and_renumber_rup_lrat(clauses, steps)
+    code, _ = emit_sat_unsat_lean_cert(trimmed, module_name="GateCheckSatUNSAT", standalone=True)
+    stripped = _strip_lean_comments(code)
+    imps = _extract_imports(stripped)
+    bad_imps = [imp for imp in imps if imp != "Init.Core"]
+    if bad_imps:
+        raise AssertionError(
+            f"LAYER VIOLATION: emitted SatUNSATCert may use only Init.Core prelude import, got {bad_imps}"
+        )
+    token_re = re.compile(r"\b(" + "|".join(FORBIDDEN_LEAN_TOKENS) + r")\b")
+    hits = token_re.findall(stripped)
+    if hits:
+        raise AssertionError(f"Forbidden Lean token(s) {hits} in emitted SatUNSATCert")
+    print("SAT EMITTER PASS: standalone SatUNSATCert Lean cert uses only Init.Core and 0 forbidden tokens")
+
+
+def check_nullstellensatz_emitted_lean_isolation() -> None:
+    """Ensure emitted standalone NullstellensatzCert Lean certs use only Init.Core and 0 forbidden tokens."""
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+    from nilplie.nullstellensatz import (
+        emit_nullstellensatz_lean_cert,
+        find_nullstellensatz_cert,
+        parse_poly_expr,
+    )
+
+    var_map = {"x": 1}
+    polys = [parse_poly_expr("x - 1", var_map), parse_poly_expr("x - 2", var_map)]
+    cert = find_nullstellensatz_cert(polys, num_vars=1, max_deg=2, p=0)
+    assert cert is not None
+    code, _ = emit_nullstellensatz_lean_cert(cert, module_name="GateCheckNS", standalone=True)
+    stripped = _strip_lean_comments(code)
+    imps = _extract_imports(stripped)
+    bad_imps = [imp for imp in imps if imp != "Init.Core"]
+    if bad_imps:
+        raise AssertionError(
+            f"LAYER VIOLATION: emitted NullstellensatzCert may use only Init.Core prelude import, got {bad_imps}"
+        )
+    token_re = re.compile(r"\b(" + "|".join(FORBIDDEN_LEAN_TOKENS) + r")\b")
+    hits = token_re.findall(stripped)
+    if hits:
+        raise AssertionError(f"Forbidden Lean token(s) {hits} in emitted NullstellensatzCert")
+    print("NULLSTELLENSATZ EMITTER PASS: standalone NullstellensatzCert Lean cert uses only Init.Core and 0 forbidden tokens")
+
+
+def check_supply_chain_and_toolchain() -> None:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+    from nilplie.supply_chain_guard import (
+        check_toolchain_cve_2026_72844,
+        scan_lean_source,
+    )
+
+    tc = LEAN_ROOT / "lean-toolchain"
+    if tc.is_file():
+        tc_res = check_toolchain_cve_2026_72844(tc.read_text(encoding="utf-8"))
+        if tc_res.vulnerable:
+            raise AssertionError(f"CVE-2026-72844 toolchain gate failed: {tc_res.reason}")
+        print(f"TOOLCHAIN PASS: {tc_res.raw} ({tc_res.reason})")
+
+    cert_dir = LEAN_ROOT / "NilplieCert"
+    if cert_dir.is_dir():
+        for lp in sorted(cert_dir.rglob("*.lean")):
+            findings = scan_lean_source(lp.read_text(encoding="utf-8"), filename=str(lp), mode="production")
+            hard = [f for f in findings if f.severity == "HARD_BLOCK"]
+            if hard:
+                raise AssertionError(f"Supply-chain findings in {lp}: {hard}")
+        print("SUPPLY-CHAIN SCAN PASS: NilplieCert/*.lean clear of hard-block tokens")
+
+
 def main() -> int:
     check_lean_sources()
     check_statements_no_wrappers()
     check_zero_float_ast()
     check_dual_cone_emitted_lean_isolation()
+    check_sat_unsat_emitted_lean_isolation()
+    check_nullstellensatz_emitted_lean_isolation()
+    check_supply_chain_and_toolchain()
     return 0
 
 

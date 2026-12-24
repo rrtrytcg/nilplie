@@ -2,6 +2,21 @@
 
 All notable changes to `nilplie` are documented in this file.
 
+## [0.7.0] — 2026-12-24
+
+### Zero-Axiom (`[]`), 5/5 Paranoid-Kernel `SatUNSATCert` & `NullstellensatzCert`
+- **Sub-4 s 5-Kernel Seals (`src/nilplie/certificates.py`):** Targeted `leanexport`, `Init.Data.Option.Basic` swap, stock `closure_hash.py`, and opt-in `slean` frontend (`--slean-bin`).
+- **Zero-Axiom `SatUNSATCert` (`lean_certs/NilplieCert/SatRUP.lean`, `src/nilplie/sat_cert.py`, `nilplie certify-sat`):** Pure `prelude` + `import Init.Core` RUP-only Lean 4.36.0 UNSAT certificate track with constructive `tseitin_and_sound`, `tseitin_xor2_sound`, `tseitin_xor3_sound`, and `exists_lex_sorted_perm` bridge lemmas, CaDiCaL `rup_only=True` LRAT emission, backward trimming/renumbering, and independent pure-Python verifier. Verified **5/5 paranoid kernels** with **`axioms_used = []`** on `SealSat_I3_r2` (`8.94 s`) and `SealSat_S3_r1_s2_lex` (`67.82 s`).
+- **Zero-Axiom `NullstellensatzCert` (`lean_certs/NilplieCert/Nullstellensatz.lean`, `src/nilplie/nullstellensatz.py`, `nilplie certify-poly`):** Pure `prelude` + `import Init.Core` binary `Pos`/`ZInt` arithmetic, abstract `CommRing α`, sparse multivariate polynomial normalizer, degree-bounded FLINT Macaulay cofactor solver (`fmpz_mat` / `nmod_mat`), independent pure-Python verifier, and standalone emitters for `nullstellensatz_z_sound`, `nullstellensatz_mod_p_sound`, and `ideal_membership_sound`. Verified **5/5 paranoid kernels** with **`axioms_used = []`** on `SealNS_Z_CircleLine`, `SealNS_Mod3_Only`, and `SealNS_IdealMembership` (`~1.0 s` each).
+
+### Palomar Registry v0.4 Export & `CVE-2026-72844` Supply-Chain Firewall
+- **`src/nilplie/palomar_export.py` & `nilplie export-palomar`:** Exports TSMD v1.5 claims and standalone certs into Palomar v0.4 bundles with exact 4-key `comparator.json`, `._proof_\d+` subgoal rejection, `lakefile.toml` target parity, and zero-dependency `lake-manifest.json`.
+- **`src/nilplie/supply_chain_guard.py` & `nilplie audit-supply-chain`:** Enforces the Lean `v4.36.0` (`CVE-2026-72844`) toolchain floor, rejects executable `lakefile.lean` by default in `scripts/wsl_sandbox.py`, and statically scans Lean sources for hard-block escape/metaprogram tokens.
+
+### Zero-TCB `nilplie-blood` Screener Bridge & Exact Zero-Float Enclosures
+- **`src/nilplie/blood_bridge.py` & `nilplie snipe --backend blood`:** Strictly untrusted screener firewall that hands every `HIT`, `OVERFLOW`, and `ERROR` back to Python + FLINT for exact re-verification before reporting refutations or emitting Lean 4 certificates.
+- **`src/nilplie/exact_enclosures.py`:** Pure zero-float rational enclosures for `sqrt`, `log`, and rational-power comparisons.
+
 ## [0.6.0] — 2026-12-23
 
 ### Velocity & 5-Kernel Verification (`~14×` Faster T2 TTCR)

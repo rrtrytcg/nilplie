@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25403231-007ec6)](https://doi.org/10.5281/zenodo.25403231)
-![Version](https://img.shields.io/badge/version-v0.6.0-1B365D)
+![Version](https://img.shields.io/badge/version-v0.7.0-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
 
@@ -11,6 +11,15 @@ Exact-arithmetic ($\mathbb{Z}$ and $\mathbb{F}_p$, zero floating-point) Python l
 $$
 0 \longrightarrow N \xrightarrow{i} \mathfrak{l} \twoheadrightarrow P \longrightarrow 0 \quad \Longrightarrow \quad \ell \cdot i^*(e) = 0 \qquad \bigl(e \in H^2(\mathfrak{l}; A),\ \text{spells }\mathbf{NilPlie}\bigr)
 $$
+
+## What Is New in `v0.7.0`
+
+1. **Zero-Axiom (`[]`), 5/5 Paranoid-Kernel `SatUNSATCert` (`NilplieCert.SatRUP`, `sat_cert.py`, `nilplie certify-sat`):**
+   - Pure `prelude` + `import Init.Core` RUP-only Lean 4.36.0 UNSAT certificate track (zero `Nat`/`Int`/`Mathlib`, zero `Classical.choice`, zero `Quot.sound`), CaDiCaL `rup_only=True` LRAT emission, backward trimming/renumbering, and independent pure-Python verifier. Verified **5/5 paranoid kernels** with **`axioms_used = []`** on `I_3^(3)` slice rank `r = 2` and Crossing Partition Rank `S_3` `(1, 2, lex)`.
+2. **Zero-Axiom (`[]`), 5/5 Paranoid-Kernel `NullstellensatzCert` (`NilplieCert.Nullstellensatz`, `nullstellensatz.py`, `nilplie certify-poly`):**
+   - Pure `prelude` + `import Init.Core` binary `Pos`/`ZInt` sparse multivariate polynomial normalizer and universal Hilbert Nullstellensatz / scaled ideal membership proofs over any `CommRing α`, paired with a degree-bounded FLINT Macaulay cofactor solver (`fmpz_mat` / `nmod_mat`) and independent verifier. Verified **5/5 paranoid kernels** with **`axioms_used = []`** on `SealNS_Z_CircleLine` (`c=296`, deg `4`), `SealNS_Mod3_Only` (`p=3`, deg `2`), and `SealNS_IdealMembership` (`c=1`, deg `3`).
+3. **Sub-4 s 5-Kernel Seals, Palomar v0.4 Exporter & `CVE-2026-72844` Firewall (`palomar_export.py`, `supply_chain_guard.py`, `blood_bridge.py`, `exact_enclosures.py`):**
+   - Targeted `leanexport`, `Init.Data.Option.Basic` swap, stock `closure_hash.py`, opt-in `slean` frontend (`--slean-bin`), Palomar v0.4 bundle exporter (`nilplie export-palomar`), Lean `v4.36.0` supply-chain firewall (`nilplie audit-supply-chain`), zero-TCB `nilplie-blood` screener bridge (`--backend blood`), and zero-float `exact_enclosures.py`. (`105/105` pytest tests passing; `9/9` `check_source.py` gates; `148/148` `VerifyAxioms.lean` theorems; `2,245/2,245` `project-axioms.tsv` declarations.)
 
 ## What Is New in `v0.6.0`
 

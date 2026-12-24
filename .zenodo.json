@@ -1,7 +1,7 @@
 {
-  "title": "nilplie v0.6.0: 14x Faster 5-Kernel Lean Certificates, RREF+LRAT SAT Symmetry Breaking, Batch Sniping, and Stratified Velocity Benchmarks",
+  "title": "nilplie v0.7.0: Zero-Axiom SAT RUP & Nullstellensatz 5-Kernel Certs, Palomar v0.4 Export, CVE-2026-72844 Firewall, and Zero-TCB Blood Screener",
   "upload_type": "software",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "license": "MIT",
   "creators": [
     {
@@ -28,5 +28,5 @@
     "Lean 4",
     "exact arithmetic"
   ],
-  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.6.0 updates v0.5.1 (10.5281/zenodo.25510824) with: (1) parallel 5-kernel verification + track-sliced prelude/minimal-Init standalone Lean 4.36.0 cert profiles cutting generated LOC by 80-85%, leanexport NDJSON by 8.7x (333 MB -> 38 MB), heartbeats by 58-80%, and 5-kernel TTCR by ~14x (96-101 s -> 6.7-9.0 s) while keeping NilplieCert/Prelude.lean at 0 imports; (2) GL_r(F_2) RREF, block-swap, and Sym(n) diagonal-orbit symmetry breaking + native CaDiCaL LRAT/DRAT UNSAT proof emission in partition_rank.py; (3) warm-worker `nilplie snipe --batch`, `nilplie doctor`, and stratified T0-T3 velocity benchmarks (`nilplie bench` with heartbeats, peak RSS, CI diff gate, and static Markdown/HTML trend reports). 60/60 pytest tests passing; ruff 0 errors; 5/5 check_source.py gates passing. Concept DOI: https://doi.org/10.5281/zenodo.25403231 | GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.6.0"
+  "description": "Exact-arithmetic (Z and F_p, zero floats) Python/FLINT library and conjecture auto-refutation compiler for arbitrary Lie, Leibniz, omega-Lie, Lie superalgebra, and k-Lie / k-uniform hypergraph algebras. Version 0.7.0 updates v0.6.0 with: (1) sub-4 s 5-kernel seals (targeted leanexport, Init.Data.Option.Basic swap, stock closure_hash.py, opt-in slean frontend); (2) zero-axiom ([]), 5/5 paranoid-kernel SatUNSATCert (NilplieCert.SatRUP + sat_cert.py + nilplie certify-sat) with constructive Tseitin and lex-leader symmetry-breaking bridge lemmas; (3) zero-axiom ([]), 5/5 paranoid-kernel NullstellensatzCert (NilplieCert.Nullstellensatz + nullstellensatz.py + nilplie certify-poly) with degree-bounded FLINT Macaulay solver; (4) native Palomar Registry (formalization.yaml v0.4) exporter and CVE-2026-72844 supply-chain firewall (palomar_export.py, supply_chain_guard.py, nilplie export-palomar, nilplie audit-supply-chain); (5) zero-TCB nilplie-blood screener bridge (--backend blood) and pure zero-float exact_enclosures.py. 105/105 pytest tests passing; ruff 0 errors; 9/9 check_source.py gates passing; 148/148 VerifyAxioms.lean theorems and 2,245/2,245 project-axioms.tsv declarations verified. Concept DOI: https://doi.org/10.5281/zenodo.25403231 | GitHub release: https://github.com/rrtrytcg/nilplie/releases/tag/v0.7.0"
 }

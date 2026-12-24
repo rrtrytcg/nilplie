@@ -797,6 +797,7 @@ def snipe_conjecture(
     verify_lean: bool = False,
     verify_dir: Path | None = None,
     paranoid: bool = False,
+    backend: str = "flint",
 ) -> dict[str, Any]:
     """Run the Necropotence v0.2 -> `nilplie certify` auto-refutation pipe.
 
@@ -804,9 +805,202 @@ def snipe_conjecture(
     `primes`, and on the FIRST counterexample emits a standalone zero-dep Lean 4.36.0
     certificate (and optionally builds & audits it with standalone `lean -o` + `LEAN_PATH`
     + `leanchecker --fresh`, plus multi-kernel replay when `paranoid=True`).
+
+    When `backend="blood"` on a supported claim, `nilplie-blood` acts strictly as an
+    untrusted screener; every `HIT` and `OVERFLOW` is re-verified in Python + FLINT
+    before reporting `REFUTED` or emitting any Lean 4 certificate.
     """
+    if backend not in ("flint", "blood"):
+        raise ValueError(f"Unknown backend {backend!r}; choose from 'flint', 'blood'.")
     t0_ns = time.perf_counter_ns()
+    blood_meta: dict[str, Any] = {}
     if domain == "graphs":
+        if backend == "blood" and expr is None:
+            from nilplie.blood_bridge import (
+                SUPPORTED_BLOOD_GRAPH_CLAIMS,
+                screen_with_blood,
+            )
+
+            if claim in SUPPORTED_BLOOD_GRAPH_CLAIMS:
+                candidates: list[tuple[int, str, list[tuple[int, int]]]] = []
+                for n in range(min_n, max_n + 1):
+                    for g6, edges in stream_geng(n):
+                        candidates.append((n, g6, edges))
+                by_g6 = {g6: (n, edges) for n, g6, edges in candidates}
+                scr = screen_with_blood(claim, [g6 for _, g6, _ in candidates], primes)
+                if scr.screened_count != len(candidates):
+                    raise RuntimeError(
+                        f"nilplie-blood screener count mismatch: screened={scr.screened_count}, "
+                        f"expected={len(candidates)}"
+                    )
+                blood_meta = {
+                    "backend": "blood",
+                    "blood_screened": scr.screened_count,
+                    "blood_hits": len(scr.hits),
+                    "blood_overflows": len(scr.overflows),
+                    "blood_errors": len(scr.errors),
+                    "blood_elapsed_ms": scr.elapsed_ms,
+                }
+                # Zero-TCB re-verification queue: every HIT, OVERFLOW, and ERROR goes through exact FLINT
+                recheck_ids = (
+                    [str(r["id"]) for r in scr.hits]
+                    + [str(r["id"]) for r in scr.overflows]
+                    + [str(r["id"]) for r in scr.errors]
+                )
+                seen_ids: set[str] = set()
+                for gid in recheck_ids:
+                    if gid in seen_ids or gid not in by_g6:
+                        continue
+                    seen_ids.add(gid)
+                    n, edges = by_g6[gid]
+                    model = from_graph(n, edges, name=gid)
+                    if claim == "qcent_eq_comm":
+                        for p in primes:
+                            if p < 2:
+                                continue
+                            q_d = qcent_dim(model.tensor, p=p)
+                            c_d = comm_dim(model.tensor, p=p)
+                            if q_d != c_d:
+                                q_nc, q_rows = operator_linear_system(model.tensor, "QCent")
+                                c_nc, c_rows = operator_linear_system(model.tensor, "Comm")
+                                mod = module_name or f"RefuteQCentEqComm_n{n}_p{p}"
+                                code, thms = emit_mod_p_nullity_diff_cert(
+                                    q_rows, q_nc, c_rows, c_nc, p,
+                                    label1="qcent", label2="comm", module_name=mod, standalone=True,
+                                )
+                                res = _finalize_snipe_result(
+                                    domain="graphs",
+                                    claim=claim,
+                                    counterexample={
+                                        "graph6": gid,
+                                        "n": n,
+                                        "m": model.m,
+                                        "edges": [list(e) for e in edges],
+                                        "prime": p,
+                                        "dim_QCent": q_d,
+                                        "dim_Comm": c_d,
+                                    },
+                                    lean_code=code,
+                                    theorems=thms,
+                                    module_name=mod,
+                                    out_lean=out_lean,
+                                    verify_lean=False,
+                                    verify_dir=verify_dir,
+                                    checked_count=scr.screened_count,
+                                    t0_ns=t0_ns,
+                                )
+                                res.update(blood_meta)
+                                if verify_lean and res.get("refuted"):
+                                    res["lean_verification"] = verify_lean_cert_code(
+                                        str(res["lean_code"]),
+                                        list(res["theorems"]),
+                                        work_dir=verify_dir,
+                                        module_name=str(res["module_name"]),
+                                        paranoid=paranoid,
+                                    )
+                                    res["elapsed_ms"] = int((time.perf_counter_ns() - t0_ns) // 1_000_000)
+                                return res
+                    elif claim == "bider_skew_eq_alt":
+                        for p in primes:
+                            if p < 2:
+                                continue
+                            bd = bider_dims(model.tensor, p=p)
+                            if bd["Bider_skew"] != bd["Bider_alt"]:
+                                s_nc, s_rows = operator_linear_system(model.tensor, "Bider_skew")
+                                a_nc, a_rows = operator_linear_system(model.tensor, "Bider_alt")
+                                mod = module_name or f"RefuteBiderSkewEqAlt_n{n}_p{p}"
+                                code, thms = emit_mod_p_nullity_diff_cert(
+                                    s_rows, s_nc, a_rows, a_nc, p,
+                                    label1="bider_skew", label2="bider_alt", module_name=mod, standalone=True,
+                                )
+                                res = _finalize_snipe_result(
+                                    domain="graphs",
+                                    claim=claim,
+                                    counterexample={
+                                        "graph6": gid,
+                                        "n": n,
+                                        "m": model.m,
+                                        "edges": [list(e) for e in edges],
+                                        "prime": p,
+                                        "dim_Bider_skew": bd["Bider_skew"],
+                                        "dim_Bider_alt": bd["Bider_alt"],
+                                    },
+                                    lean_code=code,
+                                    theorems=thms,
+                                    module_name=mod,
+                                    out_lean=out_lean,
+                                    verify_lean=False,
+                                    verify_dir=verify_dir,
+                                    checked_count=scr.screened_count,
+                                    t0_ns=t0_ns,
+                                )
+                                res.update(blood_meta)
+                                if verify_lean and res.get("refuted"):
+                                    res["lean_verification"] = verify_lean_cert_code(
+                                        str(res["lean_code"]),
+                                        list(res["theorems"]),
+                                        work_dir=verify_dir,
+                                        module_name=str(res["module_name"]),
+                                        paranoid=paranoid,
+                                    )
+                                    res["elapsed_ms"] = int((time.perf_counter_ns() - t0_ns) // 1_000_000)
+                                return res
+                    elif claim in ("h2_ce_wneg2_torsion_free", "h2_ce_wneg2_char2_free"):
+                        h2_z = ce_h2_adjoint_graded(model, weight=-2, p=None, with_snf=True)
+                        tprimes = list(h2_z["torsion_primes"])  # type: ignore[arg-type]
+                        hit_primes = (
+                            [p for p in tprimes if p == 2]
+                            if claim == "h2_ce_wneg2_char2_free"
+                            else [p for p in tprimes if (not primes or p in primes)]
+                        )
+                        if hit_primes:
+                            p_hit = hit_primes[0]
+                            h2_p = int(ce_h2_adjoint_graded(model, weight=-2, p=p_hit)["dim"])  # type: ignore[arg-type]
+                            mod = module_name or f"RefuteH2Neg2Torsion_n{n}_p{p_hit}"
+                            code, thms = emit_graph_h2_neg2_torsion_cert(
+                                model, module_name=mod, prime=p_hit, standalone=True
+                            )
+                            res = _finalize_snipe_result(
+                                domain="graphs",
+                                claim=claim,
+                                counterexample={
+                                    "graph6": gid,
+                                    "n": n,
+                                    "m": model.m,
+                                    "edges": [list(e) for e in edges],
+                                    "prime": p_hit,
+                                    "dim_H2_neg2_Q": int(h2_z["dim"]),  # type: ignore[arg-type]
+                                    "dim_H2_neg2_Fp": h2_p,
+                                    "torsion_primes": tprimes,
+                                },
+                                lean_code=code,
+                                theorems=thms,
+                                module_name=mod,
+                                out_lean=out_lean,
+                                verify_lean=False,
+                                verify_dir=verify_dir,
+                                checked_count=scr.screened_count,
+                                t0_ns=t0_ns,
+                            )
+                            res.update(blood_meta)
+                            if verify_lean and res.get("refuted"):
+                                res["lean_verification"] = verify_lean_cert_code(
+                                    str(res["lean_code"]),
+                                    list(res["theorems"]),
+                                    work_dir=verify_dir,
+                                    module_name=str(res["module_name"]),
+                                    paranoid=paranoid,
+                                )
+                                res["elapsed_ms"] = int((time.perf_counter_ns() - t0_ns) // 1_000_000)
+                            return res
+                return {
+                    "refuted": False,
+                    "domain": "graphs",
+                    "claim": claim,
+                    "checked_candidates": scr.screened_count,
+                    "elapsed_ms": int((time.perf_counter_ns() - t0_ns) // 1_000_000),
+                    **blood_meta,
+                }
         res = _snipe_graphs(
             claim,
             expr=expr,
@@ -861,6 +1055,7 @@ def snipe_conjecture(
             paranoid=paranoid,
         )
         res["elapsed_ms"] = int((time.perf_counter_ns() - t0_ns) // 1_000_000)
+    res.setdefault("backend", "flint")
     return res
 
 
