@@ -8,6 +8,7 @@ import pytest
 
 from nilplie.certificates import verify_lean_cert_code
 from nilplie.cli import main as cli_main
+from nilplie.env_tools import discover_all_tools
 from nilplie.nullstellensatz import (
     NullstellensatzCert,
     emit_ideal_membership_lean_cert,
@@ -22,7 +23,6 @@ from nilplie.nullstellensatz import (
     poly_sub,
     verify_nullstellensatz_independent,
 )
-from nilplie.env_tools import discover_all_tools
 
 _REQUIRED_PARANOID_TOOLS = (
     "lean",

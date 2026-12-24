@@ -64,7 +64,7 @@ $$
 4. **Frozen Censuses & Specialist CAS Bundle (`census/`):**
    - Unconditional **100% exact integral $\mathbb{Z}$-SNF** of $`d^2_{-2}`$ across all **208** graphs $`|V| \le 6`$ and all **1,044** graphs $`|V| = 7`$ (**980 / 980** non-threshold $\delta \ge 1$ graphs on $|V| \le 7$ separated: `124/124` on $|V| \le 6$ plus `856/856` on $|V| = 7$), the **12,346**-graph $`|V| = 8`$ dataset (**191 / 191** non-threshold $\delta \ge 1$ graphs with $m \le 8$ separated), the **complete OEIS A000665** census (all **2,177** $3$-uniform simple hypergraphs on $3 \le n \le 6$), and **42** GAP/Magma/Sage witness files in [`census/cas_bundle/`](census/cas_bundle/).
 5. **Pure-Kernel Zero-Dependency Lean 4.36.0 Certificates (`lean_certs/`):**
-   - **107 kernel-checked theorems across 10 zero-dependency modules** (including the v0.5.0 dense-matrix `TextbookBridge`) verified via `lake build`, `VerifyAxioms.lean`, and `leanchecker --fresh NilplieCert` (zero `sorry`, zero `native_decide`, strict 3-axiom allowlist `propext`, `Classical.choice`, `Quot.sound`). See [`lean_certs/SCOPE_AUDIT.md`](lean_certs/SCOPE_AUDIT.md).
+   - **148 audited theorems across 15 zero-dependency Lean files** (`2,245/2,245` project declarations verified via `CheckAllProjectAxioms.lean` / `project-axioms.tsv`, including `TextbookBridge`, zero-axiom `SatRUP`, and zero-axiom `Nullstellensatz`), verified via `lake build`, `VerifyAxioms.lean`, and `leanchecker --fresh NilplieCert` (zero `sorry`, zero `native_decide`, strict 3-axiom allowlist `propext`, `Classical.choice`, `Quot.sound`). See [`lean_certs/SCOPE_AUDIT.md`](lean_certs/SCOPE_AUDIT.md).
 6. **Necropotence Dual-Binary Falsification Engine (`src/nilplie/necropotence/`, `meshugah/`):**
    - Primary `python-flint` CLI (`engine_cli.py`) paired with a zero-dependency pure-Python stdlib verifier (`independent_verifier.py`), validated against the bundled Meshugah v0.1.5 schema & replay validator (`51/51` mutant checks).
 
@@ -76,11 +76,11 @@ $$
 # 1. Install package (exact-arithmetic core + census & dev tools)
 pip install -e ".[dev]"
 
-# 2. Lint & full test suite (60 tests across v0.1.0-v0.6.0)
+# 2. Lint & full test suite (105 tests across v0.1.0-v0.7.0)
 ruff check src tests scripts
 pytest -v
 
-# 3. Auto-refute with track-sliced standalone lean -o + 5-kernel --paranoid replay (~7 s)
+# 3. Auto-refute with track-sliced standalone lean -o + 5-kernel --paranoid replay (~5-7 s)
 nilplie snipe --domain graphs --expr "dim_QCent == dim_Comm" --primes 2,3 --out RefuteQCent.lean --verify-lean --paranoid
 
 # 4. Warm-worker batch streaming & stratified velocity benchmarks
@@ -88,11 +88,11 @@ nilplie doctor
 nilplie bench run --tier T0,T1 --out baseline.jsonl
 nilplie bench trend --dir ./outputs/telemetry
 
-# 4. Parametric family auto-refutation: reproduce the (k+2, 3) Plucker threshold (B_4, B_5, B_6)
+# 5. Parametric family auto-refutation: reproduce the (k+2, 3) Plucker threshold (B_4, B_5, B_6)
 nilplie snipe --family plucker_bk2 --claim qder_eq_pure --min-n 4 --max-n 6 \
   --arities 2,3,4 --primes 3,5 --all-arities --bundle-dir ./REFUTATION_BUNDLE_BK2 --verify-lean
 
-# 5. Build, clean-room replay & axiom-audit all 107 zero-dep Lean 4.36.0 theorems
+# 6. Build, clean-room replay & axiom-audit all 148 audited Lean 4.36.0 theorems
 (cd lean_certs && lake build && lake env lean VerifyAxioms.lean && lake env leanchecker --fresh NilplieCert)
 ```
 
@@ -105,11 +105,11 @@ Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenod
 ```bibtex
 @software{menet2026nilplie,
   author       = {Menet, Julien},
-  title        = {{nilplie v0.6.0: 14x Faster 5-Kernel Lean Certificates, RREF+LRAT SAT Symmetry Breaking, Batch Sniping, and Stratified Velocity Benchmarks}},
+  title        = {{nilplie v0.7.0: Zero-Axiom SAT RUP & Nullstellensatz 5-Kernel Certs, Palomar v0.4 Export, CVE-2026-72844 Firewall, and Zero-TCB Blood Screener}},
   month        = dec,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {0.6.0},
+  version      = {0.7.0},
   doi          = {10.5281/zenodo.25403231},
   url          = {https://doi.org/10.5281/zenodo.25403231}
 }

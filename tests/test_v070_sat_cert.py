@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from nilplie.certificates import verify_lean_cert_code
+from nilplie.env_tools import discover_all_tools
 from nilplie.partition_rank import discover_cadical_binary
 from nilplie.sat_cert import (
     certify_crossing_prank_slice_lean,
@@ -18,7 +19,6 @@ from nilplie.sat_cert import (
     trim_and_renumber_rup_lrat,
     verify_rup_lrat_independent,
 )
-from nilplie.env_tools import discover_all_tools
 
 _REQUIRED_PARANOID_TOOLS = (
     "lean",
