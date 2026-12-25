@@ -505,3 +505,46 @@ example {α : Type} (R : NilplieCert.Nullstellensatz.CommRing α)
       R.mul (NilplieCert.Nullstellensatz.evalZInt R c)
         (NilplieCert.Nullstellensatz.evalPoly R ρ g) = R.zero :=
   NilplieCert.Nullstellensatz.ideal_membership_sound R ρ c g hs fs hcheck
+
+-- 15. Universal Z[1/2] K_{1,3} (dim = 7) DVR_BLIND_A4_OBSTRUCTED certificate pins (NilplieCert.K13DvrBlindA4Cert).
+example :
+    NilplieCert.isValidMat 245 147 NilplieCert.K13DvrBlindA4Cert.k13_d2 = true ∧
+    NilplieCert.isValidMat 245 147 NilplieCert.K13DvrBlindA4Cert.k13_nr1 = true ∧
+    NilplieCert.isValidMat 245 147 NilplieCert.K13DvrBlindA4Cert.k13_nr2 = true :=
+  NilplieCert.K13DvrBlindA4Cert.k13_matrices_valid
+
+example {R : Type} (cr : NilplieCert.K13DvrBlindA4Cert.CommRingR R)
+    (h2ne : cr.add cr.one cr.one ≠ cr.zero)
+    (a20 a11 a02 a30 a21 a12 a03 : Nat → R)
+    (h20 : ∀ r, r < 245 →
+      NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a20 =
+        cr.neg (NilplieCert.K13DvrBlindA4Cert.rowToVecR cr NilplieCert.K13DvrBlindA4Cert.k13_sq1 r))
+    (h11 : ∀ r, r < 245 →
+      NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a11 =
+        cr.neg (NilplieCert.K13DvrBlindA4Cert.rowToVecR cr NilplieCert.K13DvrBlindA4Cert.k13_nr12 r))
+    (h02 : ∀ r, r < 245 →
+      NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a02 =
+        cr.neg (NilplieCert.K13DvrBlindA4Cert.rowToVecR cr NilplieCert.K13DvrBlindA4Cert.k13_sq2 r))
+    (h30 : ∀ r, r < 245 →
+      cr.add
+        (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_nr1.lookup [] r) a20)
+        (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a30) = cr.zero)
+    (h21 : ∀ r, r < 245 →
+      cr.add
+        (cr.add
+          (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_nr1.lookup [] r) a11)
+          (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_nr2.lookup [] r) a20))
+        (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a21) = cr.zero)
+    (h12 : ∀ r, r < 245 →
+      cr.add
+        (cr.add
+          (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_nr1.lookup [] r) a02)
+          (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_nr2.lookup [] r) a11))
+        (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a12) = cr.zero)
+    (h03 : ∀ r, r < 245 →
+      cr.add
+        (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_nr2.lookup [] r) a02)
+        (NilplieCert.K13DvrBlindA4Cert.pairR cr (NilplieCert.K13DvrBlindA4Cert.k13_d2.lookup [] r) a03) = cr.zero) :
+    False :=
+  NilplieCert.K13DvrBlindA4Cert.k13_a4_farkas_obstructed cr h2ne a20 a11 a02 a30 a21 a12 a03
+    h20 h11 h02 h30 h21 h12 h03

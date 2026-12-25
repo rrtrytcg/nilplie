@@ -149,3 +149,11 @@ import NilplieCert
 #print axioms NilplieCert.Nullstellensatz.nullstellensatz_z_sound
 #print axioms NilplieCert.Nullstellensatz.nullstellensatz_mod_p_sound
 #print axioms NilplieCert.Nullstellensatz.ideal_membership_sound
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_matrices_valid
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_c1_c2_are_cocycles
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_brackets_consistent
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_a3_lift_exists
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_obs_consistent
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_all_lines_t4_lift
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_farkas_z_identities
+#print axioms NilplieCert.K13DvrBlindA4Cert.k13_a4_farkas_obstructed

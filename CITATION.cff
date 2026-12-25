@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use nilplie, the balanced 2|2 cut-channel and partition-rank probes, the parametric family auto-refutation bundles, the census datasets, or the zero-dependency Lean 4 certificates in your research, please cite this release."
 type: software
 title: "nilplie: Exact Integral Tensor, Partition-Rank & Deformation Engine, Complete Censuses, and Zero-Dep Lean 4 Auto-Refutation Compiler"
-version: 0.7.0
+version: 0.8.0
 doi: 10.5281/zenodo.25403231
 identifiers:
   - type: doi
@@ -14,7 +14,7 @@ identifiers:
   - type: doi
     value: 10.5281/zenodo.25403231
     description: "Permanent Zenodo Concept DOI (resolves to latest version)"
-date-released: 2026-12-24
+date-released: 2026-12-25
 license: MIT
 authors:
   - family-names: Menet

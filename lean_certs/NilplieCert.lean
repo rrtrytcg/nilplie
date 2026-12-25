@@ -12,3 +12,4 @@ import NilplieCert.RefuteQ6ObsF2
 import NilplieCert.RefuteF23Char5H2
 import NilplieCert.SatRUP
 import NilplieCert.Nullstellensatz
+import NilplieCert.K13DvrBlindA4Cert

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml/badge.svg)](https://github.com/rrtrytcg/nilplie/actions/workflows/ci.yml)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.25403231-007ec6)](https://doi.org/10.5281/zenodo.25403231)
-![Version](https://img.shields.io/badge/version-v0.7.0-1B365D)
+![Version](https://img.shields.io/badge/version-v0.8.0-1B365D)
 ![Lean 4.36.0](https://img.shields.io/badge/Lean-4.36.0_(zero--dependency)-1E6B7B)
 ![License](https://img.shields.io/badge/License-MIT-4A607A)
 
@@ -11,6 +11,18 @@ Exact-arithmetic ($\mathbb{Z}$ and $\mathbb{F}_p$, zero floating-point) Python l
 $$
 0 \longrightarrow N \xrightarrow{i} \mathfrak{l} \twoheadrightarrow P \longrightarrow 0 \quad \Longrightarrow \quad \ell \cdot i^*(e) = 0 \qquad \bigl(e \in H^2(\mathfrak{l}; A),\ \text{spells }\mathbf{NilPlie}\bigr)
 $$
+
+## What Is New in `v0.8.0`
+
+1. **Universal `Z[1/2]` `K_{1,3}` (`dim = 7`) `DVR_BLIND_A4_OBSTRUCTED` Lean 4 Certificate (`NilplieCert.K13DvrBlindA4Cert`):**
+   - Zero-dependency pure-kernel Lean 4.36.0 certificate (imports only `NilplieCert.Prelude`, zero Mathlib, zero `sorry`, zero `axiom`, zero `native_decide`) sealing the star-graph Lie algebra $\mathfrak{n}_{K_{1,3}}$ (`dim = 7`, `[0,3]=4, [1,3]=5, [2,3]=6`) and signed cocycle pair `c1 = -(0,1->1)-(0,2->2)+(0,2->4)+(0,3->3)`, `c2 = -(0,1->6)+(0,4->5)+(1,3->1)`:
+     - `k13_c1_c2_are_cocycles` (`d^2(c1) = d^2(c2) = 0`), `k13_a3_lift_exists` (2-cleared `A_3` lifts `(2*phi20, 2*phi11, 2*phi02)`), `k13_all_lines_t4_lift` (exact degree-3 polynomial `Z(t)` and degree-4 `Psi(t)` cleared by `8 = 2^3` proving every 1-parameter line `c1 + alpha*c2` lifts to `R[t]/(t^4)`, plus the `c2` line at infinity over `Z`), and `k13_a4_farkas_obstructed` (7-nonzero 4-tuple Farkas dual with pairing `M = -2` and 11-nonzero integral `(d^2)^T` preimages `(mu0, mu1, mu2)`, proving NO simultaneous `A_4 = R[e1, e2]/m^4` lift exists over ANY commutative ring `R` with `(2 : R) != 0`).
+     - Verified **5/5 paranoid kernels PASS** in `75.25 s` (`leanchecker --fresh` `54.24 s`, `nanoda_bin` `55.39 s`, `con-leche` `28.43 s`, `con-ron` `29.39 s`, `leanchecker-paranoid --fresh` `63.30 s`).
+2. **Three New Exact-Arithmetic Modules (`slice_basechange.py`, `artin_obstruction_probe.py`, `lattice_inclusion.py`):**
+   - `slice_basechange.py`: exact `g_1(B)` / `F_p -> F_{p^d}` base-change gap analyzer and symbolic determinant/Pfaffian degeneracy loci.
+   - `artin_obstruction_probe.py`: exact 2-parameter local Artin `A_3`/`A_4` deformation obstruction oracle with sparse active-block solver (**17,501x speedup** over dense reduction) and independent `verify_a4_farkas_certificate` verifier (detecting `DVR_BLIND_A4_OBSTRUCTED` at all odd primes).
+   - `lattice_inclusion.py`: exact `p`-adic elementary-exponent lattice-inclusion valuations and bracket integrality diagnostics.
+   - Depot gates: **`115/115` pytest tests passing**, **`156/156` `VerifyAxioms.lean` theorems**, **`2,383/2,383` `project-axioms.tsv` declarations**, **`50` raw `example` checks** in `CheckStatements.lean`, and **`9/9` `check_source.py` gates** (`38` zero-float Python source files).
 
 ## What Is New in `v0.7.0`
 
@@ -64,7 +76,7 @@ $$
 4. **Frozen Censuses & Specialist CAS Bundle (`census/`):**
    - Unconditional **100% exact integral $\mathbb{Z}$-SNF** of $`d^2_{-2}`$ across all **208** graphs $`|V| \le 6`$ and all **1,044** graphs $`|V| = 7`$ (**980 / 980** non-threshold $\delta \ge 1$ graphs on $|V| \le 7$ separated: `124/124` on $|V| \le 6$ plus `856/856` on $|V| = 7$), the **12,346**-graph $`|V| = 8`$ dataset (**191 / 191** non-threshold $\delta \ge 1$ graphs with $m \le 8$ separated), the **complete OEIS A000665** census (all **2,177** $3$-uniform simple hypergraphs on $3 \le n \le 6$), and **42** GAP/Magma/Sage witness files in [`census/cas_bundle/`](census/cas_bundle/).
 5. **Pure-Kernel Zero-Dependency Lean 4.36.0 Certificates (`lean_certs/`):**
-   - **148 audited theorems across 15 zero-dependency Lean files** (`2,245/2,245` project declarations verified via `CheckAllProjectAxioms.lean` / `project-axioms.tsv`, including `TextbookBridge`, zero-axiom `SatRUP`, and zero-axiom `Nullstellensatz`), verified via `lake build`, `VerifyAxioms.lean`, and `leanchecker --fresh NilplieCert` (zero `sorry`, zero `native_decide`, strict 3-axiom allowlist `propext`, `Classical.choice`, `Quot.sound`). See [`lean_certs/SCOPE_AUDIT.md`](lean_certs/SCOPE_AUDIT.md).
+   - **156 audited theorems across 16 zero-dependency Lean files** (`2,383/2,383` project declarations verified via `CheckAllProjectAxioms.lean` / `project-axioms.tsv`, including `TextbookBridge`, zero-axiom `SatRUP`, zero-axiom `Nullstellensatz`, and universal `Z[1/2]` `K13DvrBlindA4Cert`), verified via `lake build`, `VerifyAxioms.lean`, and `leanchecker --fresh NilplieCert` (zero `sorry`, zero `native_decide`, strict 3-axiom allowlist `propext`, `Classical.choice`, `Quot.sound`). See [`lean_certs/SCOPE_AUDIT.md`](lean_certs/SCOPE_AUDIT.md).
 6. **Necropotence Dual-Binary Falsification Engine (`src/nilplie/necropotence/`, `meshugah/`):**
    - Primary `python-flint` CLI (`engine_cli.py`) paired with a zero-dependency pure-Python stdlib verifier (`independent_verifier.py`), validated against the bundled Meshugah v0.1.5 schema & replay validator (`51/51` mutant checks).
 
@@ -76,7 +88,7 @@ $$
 # 1. Install package (exact-arithmetic core + census & dev tools)
 pip install -e ".[dev]"
 
-# 2. Lint & full test suite (105 tests across v0.1.0-v0.7.0)
+# 2. Lint & full test suite (115 tests across v0.1.0-v0.8.0)
 ruff check src tests scripts
 pytest -v
 
@@ -92,7 +104,7 @@ nilplie bench trend --dir ./outputs/telemetry
 nilplie snipe --family plucker_bk2 --claim qder_eq_pure --min-n 4 --max-n 6 \
   --arities 2,3,4 --primes 3,5 --all-arities --bundle-dir ./REFUTATION_BUNDLE_BK2 --verify-lean
 
-# 6. Build, clean-room replay & axiom-audit all 148 audited Lean 4.36.0 theorems
+# 6. Build, clean-room replay & axiom-audit all 156 audited Lean 4.36.0 theorems
 (cd lean_certs && lake build && lake env lean VerifyAxioms.lean && lake env leanchecker --fresh NilplieCert)
 ```
 
@@ -105,11 +117,11 @@ Permanent Zenodo Concept DOI (resolves to the latest version): **[`10.5281/zenod
 ```bibtex
 @software{menet2026nilplie,
   author       = {Menet, Julien},
-  title        = {{nilplie v0.7.0: Zero-Axiom SAT RUP & Nullstellensatz 5-Kernel Certs, Palomar v0.4 Export, CVE-2026-72844 Firewall, and Zero-TCB Blood Screener}},
+  title        = {{nilplie v0.8.0: Universal Z[1/2] K_{1,3} DVR-Blind A4 Lean 4 Cert, Slice Base-Change, 17,501x Artin Probe & Lattice Inclusion}},
   month        = dec,
   year         = 2026,
   publisher    = {Zenodo},
-  version      = {0.7.0},
+  version      = {0.8.0},
   doi          = {10.5281/zenodo.25403231},
   url          = {https://doi.org/10.5281/zenodo.25403231}
 }

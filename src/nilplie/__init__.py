@@ -3,6 +3,10 @@ universal Lie/Leibniz/super/k-Lie cohomology & Gerstenhaber obstruction engine,
 Phase 2 census & CAS interop exporters, and Necropotence -> zero-dep Lean 4 auto-refutation compiler.
 """
 
+from nilplie.artin_obstruction_probe import (
+    ArtinDeformationContext,
+    verify_a4_farkas_certificate,
+)
 from nilplie.blood_bridge import (
     SUPPORTED_BLOOD_GRAPH_CLAIMS,
     SUPPORTED_BLOOD_HYPERGRAPH_CLAIMS,
@@ -175,6 +179,13 @@ from nilplie.interop import (
     to_sage,
     to_sage_tensor,
 )
+from nilplie.lattice_inclusion import (
+    bracket_lattice_integrality,
+    directed_inclusion_matrix,
+    global_minimal_inclusion_scalar,
+    lattice_inclusion_valuation,
+    padic_elementary_exponents,
+)
 from nilplie.nullstellensatz import (
     IdealMembershipCert,
     NullstellensatzCert,
@@ -244,6 +255,14 @@ from nilplie.sat_cert import (
     trim_and_renumber_rup_lrat,
     verify_rup_lrat_independent,
 )
+from nilplie.slice_basechange import (
+    analyze_slice_basechange,
+    max_slice_rank_fq,
+    max_slice_rank_mod_p,
+    slices_from_2step_tensor,
+    slices_from_graph_model,
+    symbolic_slice_invariants,
+)
 from nilplie.sniper import (
     eval_safe_predicate,
     load_algebra_file,
@@ -276,7 +295,7 @@ from nilplie.supply_chain_guard import (
 )
 from nilplie.tensor import IntegralStructureTensor
 
-__version__ = "0.7.0"
+__version__ = "0.8.0"
 
 __all__ = [
     "ALLOWED_LEAN_AXIOMS",
@@ -288,6 +307,7 @@ __all__ = [
     "SUPPORTED_BLOOD_GRAPH_CLAIMS",
     "SUPPORTED_BLOOD_HYPERGRAPH_CLAIMS",
     "SUPPORTED_FAMILIES",
+    "ArtinDeformationContext",
     "BloodScreenResult",
     "DualConeMembership",
     "DualConeRefutation",
@@ -312,6 +332,7 @@ __all__ = [
     "__version__",
     "all_bipartition_flattening_snfs",
     "all_flattening_snfs",
+    "analyze_slice_basechange",
     "asiryan_counterexample_U",
     "audit_directory_supply_chain",
     "balanced_2v2_cut_compression_algebra_mod_p",
@@ -324,6 +345,7 @@ __all__ = [
     "balanced_2v2_two_cut_coupling_mod_p",
     "balanced_2v2_two_cut_pareto_f2_sat",
     "bider_dims",
+    "bracket_lattice_integrality",
     "ce_adjoint_coboundary_matrix",
     "ce_adjoint_cohomology",
     "ce_h2_adjoint_graded",
@@ -358,6 +380,7 @@ __all__ = [
     "der_snf",
     "derived_series_dims",
     "det_z",
+    "directed_inclusion_matrix",
     "discover_blood_bin",
     "discover_cadical_binary",
     "disjunctive_vicinal_count",
@@ -407,6 +430,7 @@ __all__ = [
     "gder_dim",
     "generate_phase3_showcase_project",
     "gerstenhaber_square",
+    "global_minimal_inclusion_scalar",
     "graph_flattening_snfs",
     "heisenberg",
     "heisenberg_super",
@@ -428,6 +452,7 @@ __all__ = [
     "is_vicinal_antichain",
     "iter_parametric_family",
     "k_lie_qder_and_pure_systems",
+    "lattice_inclusion_valuation",
     "leibniz_cyclic_3",
     "leibniz_hl2_trivial_dim",
     "load_algebra_file",
@@ -435,6 +460,8 @@ __all__ = [
     "log_lower",
     "log_upper",
     "lower_central_series_dims",
+    "max_slice_rank_fq",
+    "max_slice_rank_mod_p",
     "mod_p_rank_certificate",
     "nijenhuis_richardson_bracket",
     "nilpotency_class",
@@ -446,6 +473,7 @@ __all__ = [
     "order4_dense_f2",
     "order4_partition_rank_bounds_mod_p",
     "osp_1_2",
+    "padic_elementary_exponents",
     "paper1_closed_forms",
     "paper2_3_closed_forms",
     "paper4_twisted_zform",
@@ -474,6 +502,8 @@ __all__ = [
     "screen_with_blood",
     "shadow_defects_mod_p",
     "slice_rank_profile_mod_p",
+    "slices_from_2step_tensor",
+    "slices_from_graph_model",
     "snf_invariants",
     "snf_invariants_sparse",
     "snipe_conjecture",
@@ -489,6 +519,7 @@ __all__ = [
     "stream_geng",
     "stream_k_uniform_range",
     "super_heisenberg_family",
+    "symbolic_slice_invariants",
     "tensor_mode4_slice_rank_profile_mod_p",
     "to_gap",
     "to_gap_tensor",
@@ -502,6 +533,7 @@ __all__ = [
     "trivial_snf_factorization_z",
     "validate_palomar_bundle",
     "vergne_filiform",
+    "verify_a4_farkas_certificate",
     "verify_lean_cert_code",
     "verify_nullstellensatz_independent",
     "verify_rup_lrat_independent",
